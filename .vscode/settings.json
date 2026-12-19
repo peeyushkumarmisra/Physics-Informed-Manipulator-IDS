@@ -1,0 +1,28 @@
+// settings.json: shared VS Code settings for this repository, so the editor formats like the pre-commit hook.
+{
+    // --- Baseline ---
+    // format on save; 4 spaces, LF and a final newline everywhere
+    "editor.formatOnSave": true, // :ST:
+    "editor.insertSpaces": true, // :ST:
+    "editor.tabSize": 4, // :ST:
+    "files.eol": "\n", // :ST:
+    "files.insertFinalNewline": true, // :ST:
+    "files.trimTrailingWhitespace": true, // :ST:
+    // Python: Black formats, Ruff lints, both read pyproject.toml
+    "[python]": { // :ST:
+        "editor.defaultFormatter": "ms-python.black-formatter", // :ST:
+        "editor.rulers": [99] // :ST:
+    },
+    // C++: clang-format reads .clang-format
+    "C_Cpp.formatting": "clangFormat", // :ST:
+    "[cpp]": { // :ST:
+        "editor.defaultFormatter": "ms-vscode.cpptools", // :ST:
+        "editor.rulers": [100] // :ST:
+    },
+    // --- Project additions ---
+    // xacro and SDF robot and world descriptions are XML
+    "files.associations": { // :SP:
+        "*.xacro": "xml", // :SP:
+        "*.sdf": "xml" // :SP:
+    }
+}

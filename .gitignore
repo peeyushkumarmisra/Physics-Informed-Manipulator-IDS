@@ -1,19 +1,29 @@
-# =============================================================================
-#  .gitignore - files Git must not track
-# -----------------------------------------------------------------------------
-#  colcon output (build/, install/, log/), recorded runs and calibrations (data/),
-#  caches, editor folders and rosbag files. Results are reproduced from the code and
-#  the documented runs; large binary recordings do not belong in the repository.
-# =============================================================================
+# .gitignore: files Git must not track.
+# --- Baseline ---
+# :ST: private notes and step log, never pushed
+.private/
 
+# :ST: Python caches, tool caches and virtual environments
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# :ST: editor folders; only the shared VS Code settings are tracked
+.vscode/*
+!.vscode/settings.json
+
+# --- Project additions ---
+# :SP: colcon build output
 build/
 install/
 log/
+
+# :SP: recorded runs, calibrations and the SROS2 keystore stay on the machine that made them
 /data/
-__pycache__/
-*.pyc
-.vscode/
-.venv/
+/keystore/
+
+# :SP: rosbag recordings
 *.mcap
 *.db3
-/keystore/

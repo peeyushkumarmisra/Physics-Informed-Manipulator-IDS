@@ -1,0 +1,9 @@
+# requirements.txt: exact pins of the Python packages that the robot image and CI install with pip.
+# --- Baseline ---
+# black, ruff and pre-commit are pinned in .pre-commit-config.yaml instead: black 26 needs a newer
+# `packaging` than Ubuntu 24.04 ships, and pip cannot replace that package inside the ROS image.
+# --- Project additions ---
+# inverse kinematics for the PLC planner and the soft PLC
+ikpy==4.5.0 # :SP:
+# Modbus TCP client for the OT bridge and the OT attacks
+pymodbus==3.6.9 # :SP:

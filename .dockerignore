@@ -1,15 +1,15 @@
-# =============================================================================
-#  .dockerignore - what never goes into an image build
-# -----------------------------------------------------------------------------
-#  Build output, Git history, recorded runs and caches stay out of the Docker build
-#  context. Images then build fast and never bake old results or local junk into the
-#  environment that produces new results.
-# =============================================================================
+# .dockerignore: an allowlist of what an image build may see; everything else stays out.
+# --- Baseline ---
+# :ST: ignore everything, then allow back only what the Dockerfiles copy
+*
 
-.git
-build
-install
-log
-data
-.venv
-**/__pycache__
+# --- Project additions ---
+# :SP: the container entrypoints
+!.devcontainer/entrypoint.sh
+!.devcontainer/openplc-entrypoint.sh
+
+# :SP: the PLC program built into the OpenPLC image
+!plc/
+
+# :SP: the Python pins that the robot image installs
+!requirements.txt

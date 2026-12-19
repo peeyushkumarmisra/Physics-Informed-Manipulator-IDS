@@ -1,22 +1,16 @@
-# =============================================================================
-#  ids.Dockerfile - image for the intrusion detection system
-# -----------------------------------------------------------------------------
-#  A small ROS 2 Jazzy base image with only what the IDS needs: a compiler, Pinocchio
-#  (rigid-body dynamics), yaml-cpp, gtest, Cyclone DDS and MCAP rosbag support.
-#  No Gazebo: the IDS must not depend on the simulator it watches.
-#  Build inside: `colcon build --packages-up-to ids_ros`.
-# =============================================================================
-
-# ROS 2 Jazzy (Ubuntu 24.04) without desktop tools.
+# ids.Dockerfile: image for the intrusion detection system and the keystore tool; no Gazebo, so the IDS never depends on the simulator it watches.
+# --- Baseline ---
+# :ST: ROS 2 Jazzy (ros-base) on Ubuntu 24.04, without desktop tools
 FROM ros:jazzy-ros-base
 
-# Non-root user whose IDs match a typical host user, so mounted files keep sane owners.
+# :ST: a non-root user whose IDs match a typical host user, so mounted files keep sane owners
 ARG USERNAME=dev
 ARG USER_UID=1000
 ARG USER_GID=1000
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Toolchain and the libraries the IDS links against.
+# --- Project additions ---
+# :SP: toolchain and the libraries the IDS links against: Pinocchio, yaml-cpp, gtest, Cyclone DDS and MCAP
 RUN apt-get update && apt-get install -y --no-install-recommends \
       sudo build-essential cmake git \
       python3-colcon-common-extensions python3-rosdep \
@@ -26,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-rosbag2-storage-mcap \
     && rm -rf /var/lib/apt/lists/*
 
-# Create the dev user, give it sudo, and prepare /ws for the mounted workspace.
+# :SP: create the dev user with sudo, prepare /ws for the mounted workspace and source ROS in every shell
 RUN if id -u ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
     && groupadd --gid ${USER_GID} ${USERNAME} \
     && useradd -m -s /bin/bash --uid ${USER_UID} --gid ${USER_GID} ${USERNAME} \
@@ -37,10 +31,11 @@ RUN if id -u ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
     && echo "source /opt/ros/jazzy/setup.bash" >> /home/${USERNAME}/.bashrc \
     && echo "[ -f /ws/install/setup.bash ] && source /ws/install/setup.bash" >> /home/${USERNAME}/.bashrc
 
-# Every command runs with ROS sourced (see entrypoint.sh).
+# :SP: every command runs with ROS sourced (see entrypoint.sh)
 COPY .devcontainer/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+# :SP: run as the dev user in /ws
 ENV DEBIAN_FRONTEND=dialog
 USER ${USERNAME}
 WORKDIR /ws

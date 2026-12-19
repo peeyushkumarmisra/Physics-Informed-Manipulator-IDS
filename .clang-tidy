@@ -1,0 +1,11 @@
+# .clang-tidy: C++ lint checks; run inside a container against the colcon build's compile_commands.json.
+# --- Baseline ---
+# bug-prone patterns, performance and modern C++, raw numbers, and readable control flow
+Checks: "-*,bugprone-*,performance-*,modernize-*,-modernize-use-trailing-return-type,readability-magic-numbers,readability-braces-around-statements,readability-else-after-return" # :ST:
+# report findings as warnings; review decides what to fix
+WarningsAsErrors: "" # :ST:
+# fixes follow .clang-format
+FormatStyle: file # :ST:
+# --- Project additions ---
+# only this repository's packages, not ROS or Gazebo headers
+HeaderFilterRegex: "/(src|ws/src)/" # :SP:

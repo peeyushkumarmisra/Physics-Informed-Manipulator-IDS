@@ -1,0 +1,33 @@
+# .pre-commit-config.yaml: runs the formatters and linters on every commit; once per clone: pip install pre-commit==4.7.0 && pre-commit install
+# --- Baseline ---
+repos: # :ST:
+    # whitespace, line endings, YAML syntax and accidental large files
+    - repo: https://github.com/pre-commit/pre-commit-hooks # :ST:
+      rev: v6.0.0 # :ST:
+      hooks: # :ST:
+          - id: end-of-file-fixer # :ST:
+          - id: trailing-whitespace # :ST:
+            args: [--markdown-linebreak-ext=md] # :ST:
+          - id: mixed-line-ending # :ST:
+            args: [--fix=lf] # :ST:
+          - id: check-yaml # :ST:
+          - id: check-added-large-files # :ST:
+    # Python formatter; its settings are in pyproject.toml
+    - repo: https://github.com/psf/black-pre-commit-mirror # :ST:
+      rev: 26.12.0 # :ST:
+      hooks: # :ST:
+          - id: black # :ST:
+    # Python linter; its settings are in pyproject.toml
+    - repo: https://github.com/astral-sh/ruff-pre-commit # :ST:
+      rev: v0.17.8 # :ST:
+      hooks: # :ST:
+          - id: ruff-check # :ST:
+    # C++ formatter; its settings are in .clang-format. Version 18 matches Ubuntu 24.04's clang-format.
+    - repo: https://github.com/pre-commit/mirrors-clang-format # :ST:
+      rev: v18.1.8 # :ST:
+      hooks: # :ST:
+          - id: clang-format # :ST:
+            types_or: [c++] # :ST:
+# --- Project additions ---
+# the vendored iiwa meshes and the generated PLC program are kept byte for byte
+exclude: ^(src/iiwa_sim/meshes/|plc/cell\.st$) # :SP:

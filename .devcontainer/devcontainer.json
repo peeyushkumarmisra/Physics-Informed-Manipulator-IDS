@@ -1,30 +1,26 @@
-// =============================================================================
-//  devcontainer.json - VS Code opens the robot container
-// -----------------------------------------------------------------------------
-//  VS Code ("Dev Containers: Reopen in Container") attaches to the `robot` service of
-//  compose.yaml and also starts the `ids` service, so the editor, the simulation and
-//  the IDS run on exactly the toolchain the results were produced with.
-//  The workspace is /ws (the repository's src/ and data/ are mounted there).
-// =============================================================================
-
+// devcontainer.json: VS Code ("Dev Containers: Reopen in Container") opens the robot container at /ws.
 {
-  "name": "thesis-robot",
-  "dockerComposeFile": ["compose.yaml"],
-  "service": "robot",
-  // Start the IDS container too: experiments need both.
-  "runServices": ["robot", "ids"],
-  "workspaceFolder": "/ws",
-  "remoteUser": "dev",
-  // Keep the containers running when VS Code closes (long runs survive).
-  "shutdownAction": "none",
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "ms-iot.vscode-ros",
-        "ms-vscode.cpptools",
-        "ms-vscode.cmake-tools",
-        "ms-python.python"
-      ]
+    // --- Baseline ---
+    // the workspace and the non-root user inside the container
+    "workspaceFolder": "/ws", // :ST:
+    "remoteUser": "dev", // :ST:
+    // keep the containers running when VS Code closes, so long runs survive
+    "shutdownAction": "none", // :ST:
+    // --- Project additions ---
+    "name": "thesis-robot", // :SP:
+    // the robot service of compose.yaml; the IDS container starts with it because experiments need both
+    "dockerComposeFile": ["compose.yaml"], // :SP:
+    "service": "robot", // :SP:
+    "runServices": ["robot", "ids"], // :SP:
+    // ROS, C++, CMake and Python support inside the container
+    "customizations": { // :SP:
+        "vscode": { // :SP:
+            "extensions": [ // :SP:
+                "ms-iot.vscode-ros", // :SP:
+                "ms-vscode.cpptools", // :SP:
+                "ms-vscode.cmake-tools", // :SP:
+                "ms-python.python" // :SP:
+            ]
+        }
     }
-  }
 }
