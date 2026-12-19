@@ -10,17 +10,25 @@ Thank you for helping. This project is a research testbed: a change is only usef
 
 ## Environment
 
-Work inside the containers (`docker compose up -d robot ids`, then VS Code "Reopen in Container" or `docker compose exec`). Build with `colcon build`; never commit `build/`, `install/`, `log/` or `data/`.
+Work inside the containers (`docker compose up -d robot ids` from the repository root, then VS Code "Reopen in Container" or `docker compose exec`). Build with `colcon build`; never commit `build/`, `install/`, `log/`, `data/` or `keystore/`. Only ROS 2 and Gazebo packages go in `src/`; offline tools go in `analysis/`, the PLC program in `plc/`, container files in `.devcontainer/`.
 
 ## Style
 
 | Language | Rule | Tool |
 |---|---|---|
-| C++ | Google style, 100 columns | `clang-format -i <file>` (`.clang-format`) |
-| Python | PEP 8, 99 columns; Black formatting is fine | `flake8 src` (`.flake8`, E203 ignored for Black) |
-| All | UTF-8, LF line endings, final newline | `.editorconfig`, `.gitattributes` |
+| C++ | Google base, 4-space indent, 100 columns | clang-format 18 (`.clang-format`); clang-tidy (`.clang-tidy`) for linting |
+| Python | Black, 99 columns, compact (no magic trailing comma) | Black and Ruff (`pyproject.toml`) |
+| All | UTF-8, LF line endings, 4-space indent, final newline | `.editorconfig`, `.gitattributes` |
 
-**Comments.** Every source file starts with a short header: what the file does and why it matters for detecting attacks. Comment the intent and the design decisions (why), not each line (what). Keep comments in plain English, ASCII only (ROS message generation and some tools reject other characters), and never put `--` or `${...}` inside an XML or xacro comment.
+Install the commit hook once per clone (`pip install pre-commit==4.7.0 && pre-commit install`); it runs every formatter and linter before each commit, and CI runs the same hooks.
+
+**Numbers.** No raw numbers in `.py`, `.cpp` or `.hpp` files: every value lives in `params.yaml`, under `tunable` (safe to change for experiments) or `fixed` (do not touch), and the code reads it through `testbed_params` (`load(...)` in Python, the generated `<package>/params.hpp` in C++). Exempt: 0, 1 and -1, indices, pure maths constants, standards constants and test data.
+
+**Code files.** Each file starts with a short header (`What:` the file's job, `Core:` the pure logic, `Shell:` the parts that touch ROS, files or the network). Each function carries a docstring (Python) or Doxygen block (C++) with `Purpose`, `Input`, `Output`, `Complexity` and `Hazards`. Inline comments are only the style tags `CONTRACT` (input checks at the top of a function), `TYPED` (above a struct or enum) and `NEGATIVE SPACE`. Keep comments in plain English, ASCII only (ROS message generation and some tools reject other characters), and never put `--` or `${...}` inside an XML or xacro comment.
+
+**Config and setup files.** A one-line header saying why the file exists. Config files (YAML, XML, CMake) use section markers; setup files (Dockerfiles, ignore files, `pyproject.toml`, `requirements.txt`, the formatter configs) use `Baseline` and `Project additions` sections, and each line or block is tagged `:ST:` (standard template) or `:SP:` (specific to this project).
+
+**Dependencies.** Python packages: exact pins in `requirements.txt`. ROS packages: `package.xml`, installed with rosdep. `pyproject.toml` holds tool settings only.
 
 ## Tests
 

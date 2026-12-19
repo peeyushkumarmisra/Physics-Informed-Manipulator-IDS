@@ -7,6 +7,18 @@ Every setting of the testbed, where it lives, its default and what it does. Valu
 
 ---
 
+## 0. `params.yaml`: every number the code uses
+
+All numbers that used to be written in the code live in `params.yaml` at the repository root, one block per package (plus `common` for values several packages share). Each block has a `tunable` section (safe to change for experiments) and a `fixed` section (robot, standards and protocol constants: do not touch).
+
+- **Python** reads a block with `from testbed_params import load` (`PARAMS = load("ids_attacks", "library")`, then `PARAMS.name`). The file is read once when a node starts, so restart the node after an edit.
+- **C++** includes a header generated from the file at build time (`#include "ids_core/params.hpp"`, values are `constexpr`). CMake re-generates it whenever `params.yaml` changes, so run `colcon build` after an edit.
+- **Containers** mount the file read-only at `/ws/params.yaml`; edit it on your machine. To use another file, set `TESTBED_PARAMS` to its path.
+
+The ROS parameter files below still set each node's parameters as before; a value given there wins over the default from `params.yaml`.
+
+---
+
 ## 1. IDS (`ids_ros`)
 
 Files: `src/ids_ros/config/ids.yaml` (instance `/ids`, v2) and `ids_thesis.yaml` (instance `/ids_thesis`, dissertation design). Defaults: `src/ids_core/include/ids_core/config.hpp`. Unknown names and invalid values stop the node at start-up.

@@ -21,8 +21,13 @@ cd /ws && colcon build --packages-up-to ids_bringup
 colcon test --packages-select iiwa_controllers iiwa_sim ids_attacks ids_experiments ids_bringup && python3 -m pytest /ws/analysis/tests
 colcon test-result --verbose
 
-# Python style (the repository's .flake8 is not mounted into the containers, so pass its settings)
-flake8 --max-line-length 99 --extend-ignore E203 src
+```
+
+Style checks run where you commit, from the repository root (Python 3.10 or newer on the host):
+
+```bash
+pip install pre-commit==4.7.0 && pre-commit install   # once per clone
+pre-commit run --all-files                            # Black, Ruff, clang-format and whitespace checks
 ```
 
 The ROS-free libraries also build and test with plain CMake outside ROS (`ids_core`, `iiwa_control_law`, the parameter library of `ids_ros`, the tracking core of `iiwa_controllers`, the friction model of `iiwa_sim`).

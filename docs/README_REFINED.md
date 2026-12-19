@@ -6,7 +6,7 @@
 [![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)](https://gazebosim.org/)
 [![C++](https://img.shields.io/badge/C%2B%2B-20-00599C)](#9-technologies-retained-introduced-and-replaced)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB)](#9-technologies-retained-introduced-and-replaced)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](../LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue)](../LICENSE)
 [![Release](https://img.shields.io/badge/release-v1.4.0-success)](CHANGELOG.md)
 
 > **In one sentence.** A model of the robot's physics watches all seven joints, compares how the arm actually moves with what the trusted PLC asked for, and raises an alarm when someone falsifies the setpoints on their way to the robot, while slow friction wear is learned instead of being mistaken for an attack.
@@ -404,7 +404,7 @@ cd /ws && colcon build --packages-up-to ids_bringup && source install/setup.bash
 cd /ws && colcon build --packages-up-to ids_ros && source install/setup.bash
 ```
 
-The source folder `src/` and the results folder `data/` are shared with your machine; build output stays inside the containers.
+The source folder `src/`, `params.yaml` and the results folder `data/` are shared with your machine; build output stays inside the containers. `docker compose` works from the repository root because `.env` points it to `.devcontainer/compose.yaml`.
 
 ---
 
@@ -444,6 +444,7 @@ Scenarios: `smoke`, `calibration`, `nominal`, `step_a1` … `step_a7`, `ramp_a1`
 
 | What | Where |
 |---|---|
+| Every number the code uses (tunable and fixed) | `params.yaml` at the repository root; C++ packages pick up a change at the next `colcon build`, Python nodes at their next start |
 | IDS settings (v2 and thesis) | `src/ids_ros/config/ids.yaml`, `ids_thesis.yaml`; defaults in `src/ids_core/include/ids_core/config.hpp` |
 | Controller | `src/iiwa_sim/config/controllers.yaml` |
 | Friction profiles | `src/iiwa_sim/config/friction.yaml` |
@@ -599,35 +600,46 @@ These IDs are from the v1.4 iteration log, which numbers from B1 again.
 
 ```
 .
-├── README_REFINED.md          this document
-├── CHANGELOG.md               release history
-├── CONTRIBUTING.md            how to work on the project
-├── LICENSE                    Apache License 2.0
-├── compose.yaml               containers and networks
-├── docker/                    robot and IDS images, entrypoint
+├── .devcontainer/             images (robot, IDS, OpenPLC), entrypoints, compose.yaml, VS Code container
+├── .github/workflows/         CI: build and test, style hooks, PLC compile
+├── analysis/
+│   ├── ids_evaluation/        offline scoring: export, metrics, replay, baselines, reports (not a ROS package)
+│   └── tests/
 ├── docs/
+│   ├── README_REFINED.md      this document
 │   ├── ARCHITECTURE.md        nodes, topics, timing, containers
-│   ├── CONFIGURATION.md       every parameter
+│   ├── CONFIGURATION.md       every parameter, and params.yaml
 │   ├── TESTING.md             test suites and verification status
-│   ├── v1.2.md, v1.4.md       release notes, results and graphs
-│   └── v1.2/, v1.4/           result graphs
-└── src/
-    ├── ids_interfaces/        messages
-    ├── iiwa_control_law/      shared control law and robot model
-    ├── ids_core/              the IDS algorithm (no ROS)
-    ├── ids_ros/               the IDS node and its configs
-    ├── iiwa_controllers/      the ros2_control tracking controller
-    ├── iiwa_sim/              Gazebo robot, wear plugin, world
-    ├── ids_attacks/           attack kinds and the torque cover (no ROS)
-    ├── ids_experiments/       PLC planner, MitM attacker, scenarios
-    ├── ids_bringup/           launches, runs, campaign, sweeps
-    └── ids_evaluation/        export, metrics, replay, baselines, reports
+│   ├── CHANGELOG.md           release history
+│   ├── CONTRIBUTING.md        how to work on the project, code style
+│   └── v1.2.md, v1.4.md       release notes and results
+├── media/v1.2/, media/v1.4/   result graphs
+├── plc/                       OpenPLC Structured Text program and its teach-point generator
+├── src/                       ROS 2 and Gazebo packages only
+│   ├── testbed_params/        loads params.yaml for Python and C++ packages
+│   ├── ids_interfaces/        messages
+│   ├── iiwa_control_law/      shared control law and robot model
+│   ├── ids_core/              the IDS algorithm (no ROS)
+│   ├── ids_ros/               the IDS node and its configs
+│   ├── iiwa_controllers/      the ros2_control tracking controller
+│   ├── iiwa_sim/              Gazebo robot, wear plugin, world
+│   ├── ids_attacks/           attack kinds and the torque cover (no ROS)
+│   ├── ids_experiments/       PLC planner, MitM attacker, scenarios
+│   ├── ids_bringup/           launches, runs, campaign, sweeps
+│   ├── ids_security/          SROS2 keystore, permissions, IDS-to-robot halt chain
+│   └── ot_bridge/             Modbus TCP bridge between the PLC and ROS 2
+├── .env                       lets `docker compose` run from the repository root
+├── LICENSE                    MIT
+├── README.md
+├── params.yaml                every number the code uses (tunable and fixed)
+├── pyproject.toml             Black, Ruff and pytest settings
+└── requirements.txt           exact Python pins (ikpy, pymodbus)
 ```
 
-Every source file starts with a short header explaining what it does and why it matters for detecting attacks. Six files carry no comments because their formats or roles do not allow it: `src/iiwa_sim/NOTICE` (legal text), `src/iiwa_sim/env-hooks/iiwa_sim.dsv.in` (colcon hook format) and the four empty `resource/` marker files.
+Every code file starts with a short What/Core/Shell header and every function carries a Purpose/Input/Output/Complexity/Hazards docstring (Python) or Doxygen block (C++); config and setup files start with a one-line header (style rules in [`CONTRIBUTING.md`](CONTRIBUTING.md)). Files whose formats do not allow comments carry none: `src/iiwa_sim/NOTICE` and the Apache-2.0 text next to it, `src/iiwa_sim/env-hooks/iiwa_sim.dsv.in` (colcon hook format), the `.msg` files and the empty `resource/` marker files.
 
 ---
 
 ## Acknowledgements
 
-Robot meshes and kinematic and inertial parameters come from the `iiwa_description` package of ICube-Robotics/iiwa_ros2 (Apache-2.0); see `src/iiwa_sim/NOTICE`. The detection idea comes from the author's MSc Robotics dissertation, *Physics-Informed Intrusion Detection System (IDS) for Industrial Manipulators using Adaptive Dynamic Thresholding* (EMATM0055, University of Bristol and University of the West of England, 2026).
+This project is MIT-licensed; see [`LICENSE`](../LICENSE). Robot meshes and kinematic and inertial parameters come from the `iiwa_description` package of ICube-Robotics/iiwa_ros2 and stay Apache-2.0; see `src/iiwa_sim/NOTICE`. The detection idea comes from the author's MSc Robotics dissertation, *Physics-Informed Intrusion Detection System (IDS) for Industrial Manipulators using Adaptive Dynamic Thresholding* (EMATM0055, University of Bristol and University of the West of England, 2026).

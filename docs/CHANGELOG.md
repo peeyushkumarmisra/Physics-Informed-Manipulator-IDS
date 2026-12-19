@@ -6,6 +6,21 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ---
 
+## [Unreleased] — v2.0 refactor · `refactor/coding-preferences`
+
+**Same testbed, new house style.** The code is restyled to the project's coding preferences and the repository layout is simpler. Logic, IDS maths, container and image names are unchanged; every number moved into `params.yaml`, so the full Gazebo test pass is needed before release.
+
+### Changed
+
+- Layout: `src/` holds only the ROS 2 and Gazebo packages. `ids_evaluation` moved to `analysis/` (run `python3 -m ids_evaluation <command>`); Dockerfiles, entrypoints and `compose.yaml` moved to `.devcontainer/` (`.env` keeps `docker compose` working from the root); docs to `docs/`, result graphs to `media/`.
+- Every number in the Python and C++ code moved into `params.yaml` (`tunable` and `fixed` sections), read through the new `testbed_params` package.
+- Formatting: Black (99, compact) and Ruff replace flake8; clang-format uses 4-space indents; 4 spaces and LF in every file; `.pre-commit-config.yaml` runs all of it, also in CI.
+- Every code file has a What/Core/Shell header and every function a Purpose/Input/Output/Complexity/Hazards docstring or Doxygen block; config and setup files have one-line headers, section markers and `:ST:`/`:SP:` tags.
+- `requirements.txt` holds the Python pins (`ikpy`, `pymodbus`); the robot image and CI install from it. `.dockerignore` is an allowlist.
+- License: MIT (was Apache-2.0). The vendored iiwa meshes and xacro parameters stay Apache-2.0 (`src/iiwa_sim/NOTICE`).
+
+---
+
 ## [1.4.0] — 2026-11-21 · `v1.4-ids-attacks-eval`
 
 **Harder attacks, and a proper way to score them.** Ten attack kinds, an attacker who also falsifies the robot's torque report, sweeps, an offline replay of recorded runs, an evaluation package and five baseline detectors. The IDS maths is unchanged, so v1.2 calibrations stay valid. Release notes, results and graphs: [`docs/v1.4.md`](v1.4.md).

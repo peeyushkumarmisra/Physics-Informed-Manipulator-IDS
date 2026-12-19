@@ -4,7 +4,7 @@
 
 [![ROS 2](https://img.shields.io/badge/ROS%202-Jazzy-22314E)](https://docs.ros.org/en/jazzy/)
 [![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)](https://gazebosim.org/)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v1.4.0-success)](docs/CHANGELOG.md)
 
 An attacker on the network between a PLC and a robot can quietly change the robot's setpoints. This project builds that attack in a simulated cell and catches it from physics: the IDS taps the PLC's trusted reference, replays the robot's controller and dynamics, estimates the extra torque on each joint every 10 ms, and tells slow friction wear apart from an attack.

@@ -91,7 +91,7 @@ endif()
 # --- Export ---
 if(ament_cmake_FOUND)
     install(DIRECTORY config meshes urdf worlds DESTINATION share/${PROJECT_NAME})
-    install(FILES NOTICE DESTINATION share/${PROJECT_NAME})
+    install(FILES NOTICE LICENSE.Apache-2.0 DESTINATION share/${PROJECT_NAME})
     # Adds lib/ to GZ_SIM_SYSTEM_PLUGIN_PATH and share/ to GZ_SIM_RESOURCE_PATH.
     ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/${PROJECT_NAME}.dsv.in")
     ament_package()
