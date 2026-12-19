@@ -11,6 +11,9 @@ import math
 import os
 
 from ids_evaluation import layout, metrics
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "report")
 
 EVENT_FIELDS = (
     "run",
@@ -40,7 +43,7 @@ RUN_FIELDS = (
 )
 
 
-def fmt(value, digits=3):
+def fmt(value, digits=PARAMS.digits):
     if value is None:
         return "-"
     if isinstance(value, bool):

@@ -19,6 +19,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "ids_core/params.hpp"
+
 namespace ids_core {
 
 IdsPipeline::IdsPipeline(const IdsConfig& config, const std::string& urdf)
@@ -35,7 +37,8 @@ IdsPipeline::IdsPipeline(const IdsConfig& config, const std::string& urdf)
     use_slow_ = config_.mode == EstimatorMode::kExtended && config_.detector.use_slow_detector;
     use_command_ = config_.mode == EstimatorMode::kExtended && config_.detector.use_command_check;
     // 399 windows (about 4 s): the averages must settle before alarms count (B23).
-    detector_warmup_ = static_cast<int>(std::ceil(2.0 * config_.ewma.tau_slow / dt));
+    detector_warmup_ = static_cast<int>(
+        std::ceil(params::ids_pipeline::settle_time_constants * config_.ewma.tau_slow / dt));
 }
 
 void IdsPipeline::startCalibration() {
@@ -45,7 +48,8 @@ void IdsPipeline::startCalibration() {
 }
 
 Calibration IdsPipeline::finishCalibration() {
-    if (mode_ != Mode::kCalibrating || recorder_.samples() < 100) {
+    if (mode_ != Mode::kCalibrating ||
+        recorder_.samples() < params::ids_pipeline::min_calibration_samples) {
         throw std::runtime_error("calibration needs at least 100 samples");
     }
     const Calibration cal =

@@ -3,6 +3,9 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+from testbed_params import load
+
+PARAMS = load("ot_bridge", "eng_ws")
 
 TEACH_LINE = re.compile(r"(TEACH\[(\d+)\]\[(\d+)\]\s*:=\s*)(-?\d+)(\s*;)")
 
@@ -23,7 +26,7 @@ def tamper_program(text, station, joint, bias_counts):
 
 def login(opener, base, user, password):
     data = urllib.parse.urlencode({"username": user, "password": password}).encode()
-    opener.open(f"{base}/login", data=data, timeout=10).read()
+    opener.open(f"{base}/login", data=data, timeout=PARAMS.login_timeout_s).read()
 
 
 def upload_program(base, user, password, name, description, st_text):
@@ -47,11 +50,11 @@ def upload_program(base, user, password, name, description, st_text):
     body = "".join(parts).encode()
     request = urllib.request.Request(f"{base}/upload-program", data=body)
     request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
-    opener.open(request, timeout=20).read()
+    opener.open(request, timeout=PARAMS.upload_timeout_s).read()
     compile_request = urllib.request.Request(
         f"{base}/reload-program", data=urllib.parse.urlencode({"table_id": name}).encode()
     )
-    opener.open(compile_request, timeout=60).read()
+    opener.open(compile_request, timeout=PARAMS.compile_timeout_s).read()
 
 
 def main(argv=None):
@@ -67,9 +70,9 @@ def main(argv=None):
     parser.add_argument(
         "--infected", action="store_true", help="tamper a teach-point before upload"
     )
-    parser.add_argument("--station", type=int, default=1)
-    parser.add_argument("--joint", type=int, default=3)
-    parser.add_argument("--bias-counts", type=int, default=20000)
+    parser.add_argument("--station", type=int, default=PARAMS.station)
+    parser.add_argument("--joint", type=int, default=PARAMS.joint)
+    parser.add_argument("--bias-counts", type=int, default=PARAMS.bias_counts)
     parser.add_argument("--dry-run", action="store_true", help="print the program, do not upload")
     args = parser.parse_args(argv)
     with open(args.program) as f:

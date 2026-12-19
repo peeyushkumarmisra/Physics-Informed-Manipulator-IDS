@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "ids_core/config.hpp"
+#include "ids_core/params.hpp"
 #include "ids_core/types.hpp"
 
 namespace ids_core {
@@ -30,8 +31,8 @@ struct Calibration {
     Vec7 slow_scale = Vec7::Ones();
     Vec7 command_scale = Vec7::Ones();
     Vec7 friction_initial = Vec7::Zero();
-    double limit = 4.0;
-    double slow_limit = 4.0;
+    double limit = params::calibration::default_limit;
+    double slow_limit = params::calibration::default_limit;
 };
 
 // Text describing the parsed robot model (joints, axes, placements, inertias, limits).

@@ -32,6 +32,7 @@
 #include "ids_interfaces/msg/joint_reference.hpp"
 #include "ids_ros/conversions.hpp"
 #include "ids_ros/parameters.hpp"
+#include "ids_ros/params.hpp"
 
 namespace ids_ros {
 
@@ -104,10 +105,11 @@ class IdsNode : public rclcpp::Node {
         // Node-level settings (not part of the fingerprint): mode, file, durations.
         run_mode_ = declare_parameter<std::string>("run_mode", "armed");
         calibration_file_ = declare_parameter<std::string>("calibration_file", "");
-        calibration_duration_ = declare_parameter<double>("calibration_duration", 120.0);
+        calibration_duration_ = declare_parameter<double>("calibration_duration",
+                                                          params::ids_node::calibration_duration_s);
         arm_after_calibration_ = declare_parameter<bool>("arm_after_calibration", false);
         exit_after_calibration_ = declare_parameter<bool>("exit_after_calibration", false);
-        warmup_ = declare_parameter<double>("warmup", 2.0);
+        warmup_ = declare_parameter<double>("warmup", params::ids_node::warmup_s);
         const std::string model_urdf = declare_parameter<std::string>("model_urdf", "");
         if (run_mode_ != "armed" && run_mode_ != "calibrate") {
             throw std::invalid_argument("run_mode must be 'armed' or 'calibrate'");
@@ -121,14 +123,15 @@ class IdsNode : public rclcpp::Node {
         alarm_pub_ = create_publisher<std_msgs::msg::Bool>(
             "alarm", rclcpp::QoS(1).reliable().transient_local());
         // One status per window; the evaluation uses these, not the alarm topic.
-        status_pub_ = create_publisher<IdsStatus>("status", rclcpp::QoS(100).reliable());
+        status_pub_ = create_publisher<IdsStatus>(
+            "status", rclcpp::QoS(testbed::ros::stream_qos_depth).reliable());
         reset_srv_ = create_service<std_srvs::srv::Trigger>(
             "reset", [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                             std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
                 onReset(*response);
             });
         // Reliable delivery: a lost window would leave a gap in the replayed timeline.
-        const auto stream = rclcpp::QoS(100).reliable();
+        const auto stream = rclcpp::QoS(testbed::ros::stream_qos_depth).reliable();
         reference_sub_ = create_subscription<JointReference>(
             "/plc/reference", stream,
             [this](JointReference::ConstSharedPtr msg) { onReference(*msg); });
@@ -318,8 +321,8 @@ class IdsNode : public rclcpp::Node {
     std::string urdf_;
     std::string run_mode_;
     std::string calibration_file_;
-    double calibration_duration_ = 120.0;
-    double warmup_ = 2.0;
+    double calibration_duration_ = params::ids_node::calibration_duration_s;
+    double warmup_ = params::ids_node::warmup_s;
     bool arm_after_calibration_ = false;
     bool exit_after_calibration_ = false;
     bool fault_ = false;

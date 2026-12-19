@@ -1,5 +1,11 @@
+from testbed_params import load
+
+PARAMS = load("ids_bringup", "monitor")
+NUMERICS = load("common", "numerics")
+ROBOT = load("common", "robot")
+UNITS = load("common", "units")
 MODES = {0: "waiting", 1: "calibrating", 2: "armed", 3: "fault"}
-EFFORT_LIMITS = (320.0, 320.0, 176.0, 176.0, 110.0, 40.0, 40.0)
+EFFORT_LIMITS = ROBOT.effort_limits_nm
 
 
 class RunMonitor:
@@ -9,7 +15,7 @@ class RunMonitor:
         duration,
         namespaces=("ids", "ids_thesis"),
         effort_limits=EFFORT_LIMITS,
-        saturation_warning=0.01,
+        saturation_warning=PARAMS.saturation_warning,
     ):
         self.duration = float(duration)
         self.first_reference = None
@@ -37,7 +43,7 @@ class RunMonitor:
 
     @property
     def done(self):
-        return self.started and self.elapsed >= self.duration - 1e-9
+        return self.started and self.elapsed >= self.duration - NUMERICS.eps
 
     def on_reference(self, stamp):
         if self.first_reference is None:
@@ -56,7 +62,9 @@ class RunMonitor:
             self.halted_windows += 1
             if self.first_halt is None and stamp is not None:
                 self.first_halt = round(stamp - self.first_reference, 3)
-        if any(abs(e) >= limit * (1.0 - 1e-9) for e, limit in zip(efforts, self.effort_limits)):
+        if any(
+            abs(e) >= limit * (1.0 - NUMERICS.eps) for e, limit in zip(efforts, self.effort_limits)
+        ):
             self.saturated += 1
 
     @property
@@ -89,7 +97,7 @@ class RunMonitor:
             out.append("no /robot/measurement received: is the tracking controller active?")
         elif self.torque_saturation > self.saturation_warning:
             out.append(
-                f"torque at an effort limit in {100.0 * self.torque_saturation:.1f}% of "
+                f"torque at an effort limit in {UNITS.percent * self.torque_saturation:.1f}% of "
                 "measurement windows: the arm is not tracking (blocked, at a joint limit "
                 "or in contact), so this run is not nominal"
             )

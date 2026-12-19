@@ -6,6 +6,12 @@ from ids_experiments.rogue import blind_position, HOME, MARK, stamp_of
 from ids_experiments.scenario import load_scenario
 from ids_experiments.shutdown import init, spin_until_shutdown, StopFlag
 from ids_interfaces.msg import AttackTruth, JointReference
+from testbed_params import load
+
+PARAMS = load("ids_experiments", "rogue_node")
+ROBOT = load("common", "robot")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
 
 
 def truth_message(header, truth):
@@ -28,9 +34,9 @@ class RogueInjector(Node):
         self.declare_parameter("listen_topic", "/plc/reference")
         self.declare_parameter("target_topic", "/plc/reference")
         self.declare_parameter("truth_topic", "/attack/truth")
-        self.declare_parameter("rate", 100.0)
+        self.declare_parameter("rate", PARAMS.rate_hz)
         self.declare_parameter("blind", True)
-        self.declare_parameter("blind_after", 1.0)
+        self.declare_parameter("blind_after", PARAMS.blind_after_s)
         self.declare_parameter("home", list(HOME))
         self.declare_parameter("report_file", "")
         path = self.get_parameter("scenario_file").value
@@ -40,7 +46,7 @@ class RogueInjector(Node):
         self._blind_q = blind_position(self.get_parameter("home").value, attacks)
         self._blind = bool(self.get_parameter("blind").value)
         self._blind_after = float(self.get_parameter("blind_after").value)
-        self._wall = clock or (lambda: self.get_clock().now().nanoseconds * 1e-9)
+        self._wall = clock or (lambda: self.get_clock().now().nanoseconds * UNITS.ns_to_s)
         self._t0 = None
         self._last_trusted = None
         self._last_wall = None
@@ -55,13 +61,16 @@ class RogueInjector(Node):
             },
         )
         self._target = self.create_publisher(
-            JointReference, self.get_parameter("target_topic").value, 100
+            JointReference, self.get_parameter("target_topic").value, ROS.stream_qos_depth
         )
         self._truth = self.create_publisher(
-            AttackTruth, self.get_parameter("truth_topic").value, 100
+            AttackTruth, self.get_parameter("truth_topic").value, ROS.stream_qos_depth
         )
         self._listen = self.create_subscription(
-            JointReference, self.get_parameter("listen_topic").value, self._on_trusted, 100
+            JointReference,
+            self.get_parameter("listen_topic").value,
+            self._on_trusted,
+            ROS.stream_qos_depth,
         )
         self.create_timer(1.0 / float(self.get_parameter("rate").value), self._tick)
         self.get_logger().warn(
@@ -107,8 +116,8 @@ class RogueInjector(Node):
                 out.header.stamp = self._last_trusted.header.stamp
             out.seq = self._seq
             out.position = self._blind_q.tolist()
-            out.velocity = [0.0] * 7
-            out.acceleration = [0.0] * 7
+            out.velocity = [0.0] * ROBOT.dof
+            out.acceleration = [0.0] * ROBOT.dof
             self._seq += 1
             self._publish(out, "injected_blind")
         self.report.observe("target_subscribers", self._target.get_subscription_count())

@@ -15,6 +15,7 @@
 #include <random>
 
 #include "ids_core/dual_ewma.hpp"
+#include "ids_core/params.hpp"
 
 namespace ids_core {
 
@@ -34,9 +35,10 @@ std::vector<double> falseAlarmRatesPerHour(const AlarmModel& model,
     std::vector<bool> active(n, false);
     std::mt19937_64 rng(seed);
     std::normal_distribution<double> normal(0.0, 1.0);
-    const auto samples = static_cast<long>(hours * 3600.0 * model.rate_hz);
+    const auto samples = static_cast<long>(hours * testbed::units::s_per_h * model.rate_hz);
     // Let the averages settle before counting.
-    const long warmup = static_cast<long>(20.0 * model.tau_slow * model.rate_hz);
+    const long warmup = static_cast<long>(params::limit_selection::warmup_time_constants *
+                                          model.tau_slow * model.rate_hz);
     double zf = 0.0;
     double zs = 0.0;
     for (long k = -warmup; k < samples; ++k) {
@@ -75,7 +77,9 @@ std::vector<double> falseAlarmRatesPerHour(const AlarmModel& model,
 double selectLimit(const AlarmModel& model, double target_per_hour, double hours,
                    std::uint64_t seed) {
     std::vector<double> limits;
-    for (double l = 2.0; l <= 6.0 + 1e-9; l += 0.25) {
+    for (double l = params::limit_selection::grid_start;
+         l <= params::limit_selection::grid_end + testbed::numerics::eps;
+         l += params::limit_selection::grid_step) {
         limits.push_back(l);
     }
     const std::vector<double> rates = falseAlarmRatesPerHour(model, limits, hours, seed);
@@ -91,7 +95,7 @@ double selectLimit(const AlarmModel& model, double target_per_hour, double hours
     double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
     int m = 0;
     for (std::size_t i = 0; i < limits.size(); ++i) {
-        if (rates[i] * hours >= 10.0) {
+        if (rates[i] * hours >= params::limit_selection::min_alarms_for_fit) {
             const double x = limits[i] * limits[i];
             const double y = std::log(rates[i]);
             sx += x;
@@ -110,7 +114,8 @@ double selectLimit(const AlarmModel& model, double target_per_hour, double hours
         return limits.back();
     }
     const double l2 = (std::log(target_per_hour) - intercept) / slope;
-    return std::clamp(std::sqrt(std::max(l2, 0.0)), limits.front(), 8.0);
+    return std::clamp(std::sqrt(std::max(l2, 0.0)), limits.front(),
+                      params::limit_selection::max_limit);
 }
 
 }  // namespace ids_core

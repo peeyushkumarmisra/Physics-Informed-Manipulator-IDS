@@ -16,6 +16,7 @@
 #include <pinocchio/multibody/model.hpp>
 #include <string>
 
+#include "iiwa_control_law/params.hpp"
 #include "iiwa_control_law/types.hpp"
 
 namespace iiwa_control_law {
@@ -31,9 +32,10 @@ struct Payload {
 // The simulation spawns exactly this cube (iiwa_sim / ids_experiments payload).
 inline Payload defaultPayload() {
     Payload p;
-    p.mass = 5.0;
-    p.com = Eigen::Vector3d(0.0, 0.0, 0.204);
-    p.inertia = Eigen::Matrix3d::Identity() * 0.008333;
+    p.mass = testbed::payload::mass_kg;
+    p.com = Eigen::Vector3d(testbed::payload::com_m[0], testbed::payload::com_m[1],
+                            testbed::payload::com_m[2]);
+    p.inertia = Eigen::Matrix3d::Identity() * testbed::payload::inertia_kgm2;
     return p;
 }
 

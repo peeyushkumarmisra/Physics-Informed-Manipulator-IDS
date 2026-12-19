@@ -7,13 +7,21 @@ from ids_interfaces.msg import JointReference
 from ot_bridge.modbus_io import read_command, TcpStore, write_status
 from ot_bridge.modbus_map import COIL_SAFE_STOP
 from ot_bridge.trajectory_generator import TrajectoryGenerator
+from testbed_params import load
 
-HOME = [0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0]
+CELL = load("common", "cell")
+MODBUS = load("common", "modbus")
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
+
+HOME = list(ROBOT.home_rad)
 
 
 class GatewayCore:
 
-    def __init__(self, start, payload_mass=5.0):
+    def __init__(self, start, payload_mass=PAYLOAD.mass_kg):
         self._generator = TrajectoryGenerator(start)
         self._mass = payload_mass
         self._gripper = 0
@@ -27,7 +35,7 @@ class GatewayCore:
             edge = "attach" if command.gripper else "detach"
             self._gripper = command.gripper
         safe_stop = store.read_coil(COIL_SAFE_STOP)
-        self._reference_seq = (self._reference_seq + 1) & 0xFFFF
+        self._reference_seq = (self._reference_seq + 1) & MODBUS.u16_max
         write_status(store, safe_stop, command.step, self._reference_seq)
         return {
             "position": position,
@@ -46,9 +54,9 @@ class RobotGateway(Node):
     def __init__(self):
         super().__init__("robot_gateway")
         self.declare_parameter("plc_host", "10.203.10.20")
-        self.declare_parameter("plc_port", 502)
-        self.declare_parameter("scan_period", 0.01)
-        self.declare_parameter("payload_mass", 5.0)
+        self.declare_parameter("plc_port", MODBUS.port)
+        self.declare_parameter("scan_period", CELL.scan_period_s)
+        self.declare_parameter("payload_mass", PAYLOAD.mass_kg)
         self.declare_parameter("start", HOME)
         start = np.array(self.get_parameter("start").value, dtype=float)
         self._core = GatewayCore(start, float(self.get_parameter("payload_mass").value))
@@ -56,9 +64,11 @@ class RobotGateway(Node):
             self.get_parameter("plc_host").value, int(self.get_parameter("plc_port").value)
         )
         self._connected = self._store.connect()
-        self._reference_pub = self.create_publisher(JointReference, "/robot/reference", 100)
-        self._attach_pub = self.create_publisher(Empty, "/gripper/attach", 10)
-        self._detach_pub = self.create_publisher(Empty, "/gripper/detach", 10)
+        self._reference_pub = self.create_publisher(
+            JointReference, "/robot/reference", ROS.stream_qos_depth
+        )
+        self._attach_pub = self.create_publisher(Empty, "/gripper/attach", ROS.event_qos_depth)
+        self._detach_pub = self.create_publisher(Empty, "/gripper/detach", ROS.event_qos_depth)
         self._warned = False
         self.create_timer(self.get_parameter("scan_period").value, self._scan)
         self.get_logger().info(
@@ -68,7 +78,7 @@ class RobotGateway(Node):
 
     def _scan(self):
         now = self.get_clock().now()
-        t = now.nanoseconds * 1e-9
+        t = now.nanoseconds * UNITS.ns_to_s
         try:
             out = self._core.tick(t, self._store)
         except (IOError, OSError) as error:

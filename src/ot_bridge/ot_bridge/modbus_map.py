@@ -2,50 +2,55 @@ from dataclasses import dataclass, field
 from typing import List
 
 import numpy as np
+from testbed_params import load
 
-DOF = 7
-Q_SCALE = 10_000.0
-Q_OFFSET = 3.3
+PARAMS = load("ot_bridge", "modbus_map")
+MODBUS = load("common", "modbus")
+ROBOT = load("common", "robot")
 
-KIND_IDLE = 0
-KIND_MOVE = 1
-KIND_DWELL = 2
+DOF = ROBOT.dof
+Q_SCALE = PARAMS.q_scale
+Q_OFFSET = PARAMS.q_offset_rad
 
-REG_SEQ = 0
-REG_STEP = 1
-REG_KIND = 2
-REG_DURATION_MS = 3
-REG_CONTEXT = 4
-REG_GRIPPER = 5
-REG_PASSES = 6
-REG_FINISHED = 7
-REG_QTARGET = 10
+KIND_IDLE = PARAMS.kind_idle
+KIND_MOVE = PARAMS.kind_move
+KIND_DWELL = PARAMS.kind_dwell
+
+REG_SEQ = PARAMS.reg_seq
+REG_STEP = PARAMS.reg_step
+REG_KIND = PARAMS.reg_kind
+REG_DURATION_MS = PARAMS.reg_duration_ms
+REG_CONTEXT = PARAMS.reg_context
+REG_GRIPPER = PARAMS.reg_gripper
+REG_PASSES = PARAMS.reg_passes
+REG_FINISHED = PARAMS.reg_finished
+REG_QTARGET = PARAMS.reg_qtarget
 COMMAND_REGISTERS = REG_QTARGET + DOF
 
-COIL_RUN = 0
-COIL_IDS_ALARM = 8
-COIL_SAFE_STOP = 9
-COIL_COUNT = 16
+COIL_RUN = PARAMS.coil_run
+COIL_IDS_ALARM = PARAMS.coil_ids_alarm
+COIL_SAFE_STOP = PARAMS.coil_safe_stop
+COIL_COUNT = PARAMS.coil_count
 
-STATUS_BASE = 40
-STATUS_HALTED = 0
-STATUS_STEP_ACK = 1
-STATUS_REFERENCE_SEQ = 2
-STATUS_REGISTERS = 4
+STATUS_BASE = PARAMS.status_base
+STATUS_HALTED = PARAMS.status_halted
+STATUS_STEP_ACK = PARAMS.status_step_ack
+STATUS_REFERENCE_SEQ = PARAMS.status_reference_seq
+STATUS_REGISTERS = PARAMS.status_registers
 
-MOVE_DURATION_MAX_MS = 65_000
+MOVE_DURATION_MAX_MS = PARAMS.move_duration_max_ms
 
 
 def _clip_u16(value):
-    return int(value) & 0xFFFF
+    return int(value) & MODBUS.u16_max
 
 
 def encode_angle(q):
-    return _clip_u16(max(0, min(0xFFFF, int(round((float(q) + Q_OFFSET) * Q_SCALE)))))
+    return _clip_u16(max(0, min(MODBUS.u16_max, int(round((float(q) + Q_OFFSET) * Q_SCALE)))))
 
 
 def decode_angle(reg):
-    return (int(reg) & 0xFFFF) / Q_SCALE - Q_OFFSET
+    return (int(reg) & MODBUS.u16_max) / Q_SCALE - Q_OFFSET
 
 
 @dataclass
@@ -94,6 +99,9 @@ class CellCommand:
 def poison_registers(regs: List[int], joint_index: int, delta_rad: float):
     out = list(regs)
     out[REG_QTARGET + joint_index] = _clip_u16(
-        max(0, min(0xFFFF, out[REG_QTARGET + joint_index] + int(round(delta_rad * Q_SCALE))))
+        max(
+            0,
+            min(MODBUS.u16_max, out[REG_QTARGET + joint_index] + int(round(delta_rad * Q_SCALE))),
+        )
     )
     return out

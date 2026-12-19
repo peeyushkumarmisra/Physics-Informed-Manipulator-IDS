@@ -11,17 +11,19 @@
 #include <cstdint>
 #include <vector>
 
+#include "ids_core/params.hpp"
+
 namespace ids_core {
 
 enum class StatisticKind { kDifference, kSlow };
 
 struct AlarmModel {
-    double rate_hz = 100.0;
-    double tau_fast = 0.0448;
-    double tau_slow = 1.995;
-    int debounce = 5;
-    int clear_count = 5;
-    double hysteresis = 0.5;
+    double rate_hz = params::config::nominal_rate_hz;
+    double tau_fast = params::config::tau_fast_s;
+    double tau_slow = params::config::tau_slow_s;
+    int debounce = params::config::debounce;
+    int clear_count = params::config::clear_count;
+    double hysteresis = params::config::hysteresis;
     StatisticKind kind = StatisticKind::kDifference;
 };
 

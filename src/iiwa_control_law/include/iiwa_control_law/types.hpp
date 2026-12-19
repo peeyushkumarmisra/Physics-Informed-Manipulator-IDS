@@ -8,9 +8,11 @@
 
 #include <Eigen/Core>
 
+#include "iiwa_control_law/params.hpp"
+
 namespace iiwa_control_law {
 
-constexpr int kDof = 7;
+constexpr int kDof = testbed::robot::dof;
 
 using Vec7 = Eigen::Matrix<double, kDof, 1>;
 using Mat7 = Eigen::Matrix<double, kDof, kDof>;

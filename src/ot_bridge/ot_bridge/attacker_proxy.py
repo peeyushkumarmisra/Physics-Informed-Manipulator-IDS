@@ -8,6 +8,13 @@ from ids_interfaces.msg import AttackTruth
 from ot_bridge.modbus_attacks import attacker_from_scenario
 from ot_bridge.modbus_io import ContextStore, new_context, TcpStore
 from ot_bridge.modbus_map import COIL_SAFE_STOP, COMMAND_REGISTERS
+from testbed_params import load
+
+PARAMS = load("ot_bridge", "attacker_proxy")
+CELL = load("common", "cell")
+MODBUS = load("common", "modbus")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
 
 
 class ProxyCore:
@@ -27,7 +34,7 @@ class ProxyCore:
 
 class ArpSpoofer:
 
-    def __init__(self, interface, victim_ip, gateway_ip, period=2.0):
+    def __init__(self, interface, victim_ip, gateway_ip, period=PARAMS.arp_period_s):
         self.interface = interface
         self.victim_ip = victim_ip
         self.gateway_ip = gateway_ip
@@ -82,10 +89,10 @@ class AttackerProxy(Node):
         super().__init__("attacker_proxy")
         self.declare_parameter("scenario_file", "")
         self.declare_parameter("plc_host", "10.203.10.20")
-        self.declare_parameter("plc_port", 502)
+        self.declare_parameter("plc_port", MODBUS.port)
         self.declare_parameter("listen_host", "0.0.0.0")
-        self.declare_parameter("listen_port", 502)
-        self.declare_parameter("scan_period", 0.01)
+        self.declare_parameter("listen_port", MODBUS.port)
+        self.declare_parameter("scan_period", CELL.scan_period_s)
         self.declare_parameter("mode", "redirect")
         self.declare_parameter("interface", "eth0")
         self.declare_parameter("gateway_ip", "10.203.10.10")
@@ -97,7 +104,7 @@ class AttackerProxy(Node):
             self.get_parameter("plc_host").value, int(self.get_parameter("plc_port").value)
         )
         self._upstream.connect()
-        self._truth_pub = self.create_publisher(AttackTruth, "/attack/truth", 10)
+        self._truth_pub = self.create_publisher(AttackTruth, "/attack/truth", ROS.event_qos_depth)
         self._t0 = None
         self._arp = None
         if self.get_parameter("mode").value == "arp":
@@ -122,7 +129,7 @@ class AttackerProxy(Node):
         )
 
     def _tick(self):
-        now = self.get_clock().now().nanoseconds * 1e-9
+        now = self.get_clock().now().nanoseconds * UNITS.ns_to_s
         self._t0 = self._t0 if self._t0 is not None else now
         try:
             truth = self._core.refresh(now - self._t0, self._upstream, self._downstream)

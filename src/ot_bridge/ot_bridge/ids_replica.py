@@ -8,13 +8,21 @@ from ids_interfaces.msg import JointReference
 from ot_bridge.modbus_io import read_command, TcpStore
 from ot_bridge.modbus_map import COIL_IDS_ALARM
 from ot_bridge.trajectory_generator import TrajectoryGenerator
+from testbed_params import load
 
-HOME = [0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0]
+CELL = load("common", "cell")
+MODBUS = load("common", "modbus")
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
+
+HOME = list(ROBOT.home_rad)
 
 
 class ReplicaCore:
 
-    def __init__(self, start, payload_mass=5.0):
+    def __init__(self, start, payload_mass=PAYLOAD.mass_kg):
         self._generator = TrajectoryGenerator(start)
         self._mass = payload_mass
 
@@ -36,9 +44,9 @@ class IdsReplica(Node):
     def __init__(self):
         super().__init__("ids_replica")
         self.declare_parameter("plc_host", "10.203.20.20")
-        self.declare_parameter("plc_port", 502)
-        self.declare_parameter("scan_period", 0.01)
-        self.declare_parameter("payload_mass", 5.0)
+        self.declare_parameter("plc_port", MODBUS.port)
+        self.declare_parameter("scan_period", CELL.scan_period_s)
+        self.declare_parameter("payload_mass", PAYLOAD.mass_kg)
         self.declare_parameter("start", HOME)
         self.declare_parameter("write_alarm_coil", True)
         start = np.array(self.get_parameter("start").value, dtype=float)
@@ -50,7 +58,9 @@ class IdsReplica(Node):
         self._write_alarm = bool(self.get_parameter("write_alarm_coil").value)
         self._alarm = False
         self._warned = False
-        self._reference_pub = self.create_publisher(JointReference, "/plc/reference", 100)
+        self._reference_pub = self.create_publisher(
+            JointReference, "/plc/reference", ROS.stream_qos_depth
+        )
         latched = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
@@ -72,7 +82,7 @@ class IdsReplica(Node):
 
     def _scan(self):
         now = self.get_clock().now()
-        t = now.nanoseconds * 1e-9
+        t = now.nanoseconds * UNITS.ns_to_s
         try:
             out = self._core.tick(t, self._store)
         except (IOError, OSError) as error:

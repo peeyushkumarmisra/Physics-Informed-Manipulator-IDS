@@ -12,13 +12,14 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "ids_core/params.hpp"
 #include "iiwa_control_law/control_law.hpp"
 
 namespace ids_core {
 
 class ReferenceTrack {
   public:
-    static constexpr std::size_t kCapacity = 512;
+    static constexpr std::size_t kCapacity = params::reference_track::capacity;
 
     void clear() {
         head_ = 0;

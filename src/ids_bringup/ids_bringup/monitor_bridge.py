@@ -3,6 +3,11 @@ import os
 import sys
 
 import yaml
+from testbed_params import load
+
+PARAMS = load("ids_bringup", "monitor_bridge")
+DDS = load("common", "dds")
+ROS = load("common", "ros")
 
 SIDES = ("monitor", "cell")
 ROUTE_KEYS = {"topic", "type", "to", "depth", "latched"}
@@ -13,7 +18,7 @@ class Route:
     topic: str
     type: str
     to: str
-    depth: int = 100
+    depth: int = ROS.stream_qos_depth
     latched: bool = False
 
     @property
@@ -27,8 +32,12 @@ def parse_routes(data):
     unknown = set(data) - {"monitor_domain", "routes"}
     if unknown:
         raise ValueError(f"unknown keys in bridge config: {sorted(unknown)}")
-    domain = data.get("monitor_domain", 20)
-    if isinstance(domain, bool) or not isinstance(domain, int) or not 0 <= domain <= 232:
+    domain = data.get("monitor_domain", DDS.monitor_domain)
+    if (
+        isinstance(domain, bool)
+        or not isinstance(domain, int)
+        or not 0 <= domain <= DDS.max_domain_id
+    ):
         raise ValueError("monitor_domain must be an integer from 0 to 232")
     routes = []
     seen = set()
@@ -45,7 +54,7 @@ def parse_routes(data):
             raise ValueError(f"route {i}: type must look like package/msg/Name")
         if to not in SIDES:
             raise ValueError(f"route {i}: to must be one of {SIDES}")
-        depth = r.get("depth", 1 if r.get("latched") else 100)
+        depth = r.get("depth", 1 if r.get("latched") else ROS.stream_qos_depth)
         if isinstance(depth, bool) or not isinstance(depth, int) or depth < 1:
             raise ValueError(f"route {i}: depth must be a positive integer")
         latched = r.get("latched", False)
@@ -143,7 +152,9 @@ def main(argv=None):
             f"{r.topic} ({r.type}): {r.source} -> {r.to}" f'{" (latched)" if r.latched else ""}'
         )
     cell.get_logger().info(f"bridging the cell domain and the monitor domain {domain}")
-    cell.create_timer(30.0, lambda: cell.get_logger().info(f"forwarded: {counter.line()}"))
+    cell.create_timer(
+        PARAMS.progress_period_s, lambda: cell.get_logger().info(f"forwarded: {counter.line()}")
+    )
     spin_until_shutdown(cell, monitor, stop=StopFlag())
     del keep
     return 0

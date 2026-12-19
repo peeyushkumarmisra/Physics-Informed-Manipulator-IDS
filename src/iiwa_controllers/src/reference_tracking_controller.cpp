@@ -20,6 +20,8 @@
 #include <string>
 #include <vector>
 
+#include "iiwa_controllers/params.hpp"
+
 namespace iiwa_controllers {
 
 namespace {
@@ -67,7 +69,8 @@ controller_interface::CallbackReturn ReferenceTrackingController::on_init() {
         // Set per run by the experiment launch, so seeds 1, 2, 3 give different sensor noise.
         auto_declare<int>("noise_seed", static_cast<int>(e.seed));
         // One measurement every 10 ticks = one IDS window every 10 ms.
-        auto_declare<int>("measurement_decimation", 10);
+        auto_declare<int>("measurement_decimation",
+                          params::reference_tracking_controller::measurement_decimation);
         auto_declare<std::string>("reference_topic", "/robot/reference");
         auto_declare<std::string>("measurement_topic", "/robot/measurement");
         auto_declare<std::string>("alarm_topic", "/ids/alarm");
@@ -132,10 +135,15 @@ controller_interface::CallbackReturn ReferenceTrackingController::on_configure(
     c.reference_timeout = node->get_parameter("reference_timeout").as_double();
     c.resume_time = node->get_parameter("resume_time").as_double();
     c.halt_on_alarm = node->get_parameter("halt_on_alarm").as_bool();
-    c.nominal_period = 1.0 / static_cast<double>(get_update_rate() > 0 ? get_update_rate() : 1000);
+    c.nominal_period =
+        1.0 /
+        static_cast<double>(get_update_rate() > 0
+                                ? get_update_rate()
+                                : params::reference_tracking_controller::fallback_update_rate_hz);
     tracking_config_ = c;
     use_tick_clock_ = node->get_parameter("tick_clock").as_bool();
-    tick_clock_ = TickClock(static_cast<std::int64_t>(std::llround(c.nominal_period * 1e9)));
+    tick_clock_ = TickClock(
+        static_cast<std::int64_t>(std::llround(c.nominal_period * testbed::units::s_to_ns)));
     encoder_config_.position_bits = static_cast<int>(node->get_parameter("encoder_bits").as_int());
     encoder_config_.velocity_noise = node->get_parameter("velocity_noise").as_double();
     encoder_config_.seed = static_cast<std::uint64_t>(node->get_parameter("noise_seed").as_int());
@@ -168,7 +176,7 @@ controller_interface::CallbackReturn ReferenceTrackingController::on_configure(
     }
 
     reference_buffer_.writeFromNonRT(nullptr);
-    const auto stream = rclcpp::QoS(100).reliable();
+    const auto stream = rclcpp::QoS(testbed::ros::stream_qos_depth).reliable();
     // Reference from the network (may have been changed by the MitM).
     reference_sub_ = node->create_subscription<Reference>(
         node->get_parameter("reference_topic").as_string(), stream,
@@ -262,12 +270,14 @@ controller_interface::return_type ReferenceTrackingController::update(
     // Report missed deadlines and I/O failures, throttled to one line per 5 s.
     if (core_->overruns() != reported_overruns_) {
         reported_overruns_ = core_->overruns();
-        RCLCPP_WARN_THROTTLE(get_node()->get_logger(), *get_node()->get_clock(), 5000,
+        RCLCPP_WARN_THROTTLE(get_node()->get_logger(), *get_node()->get_clock(),
+                             params::reference_tracking_controller::warn_throttle_ms,
                              "%ld control periods over the deadline so far", reported_overruns_);
     }
     if (io_failures_ != reported_io_failures_) {
         reported_io_failures_ = io_failures_;
-        RCLCPP_WARN_THROTTLE(get_node()->get_logger(), *get_node()->get_clock(), 5000,
+        RCLCPP_WARN_THROTTLE(get_node()->get_logger(), *get_node()->get_clock(),
+                             params::reference_tracking_controller::warn_throttle_ms,
                              "%ld cycles with a failed state read or command write so far",
                              reported_io_failures_);
     }

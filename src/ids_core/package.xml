@@ -18,6 +18,7 @@
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <build_depend>testbed_params</build_depend>
 
   <depend>iiwa_control_law</depend>
   <depend>eigen</depend>

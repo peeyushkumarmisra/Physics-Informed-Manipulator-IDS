@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 
+#include "ids_core/params.hpp"
 #include "ids_core/types.hpp"
 
 namespace ids_core {
@@ -21,7 +22,7 @@ double lambdaFromTau(double dt, double tau);
 class DualEwma {
   public:
     // Recent baselines, so the baseline can be rolled back at an alarm onset.
-    static constexpr std::size_t kHistory = 128;
+    static constexpr std::size_t kHistory = params::dual_ewma::history;
 
     void configure(double dt, double tau_fast, double tau_slow);
     void reset();
@@ -43,8 +44,8 @@ class DualEwma {
     double asymptoticSigmaDifference() const;
 
   private:
-    double lf_ = 0.2;
-    double ls_ = 0.005;
+    double lf_ = params::dual_ewma::initial_lambda_fast;
+    double ls_ = params::dual_ewma::initial_lambda_slow;
     Vec7 fast_ = Vec7::Zero();
     Vec7 slow_ = Vec7::Zero();
     // slow_ is the baseline (may be frozen); slow_live_ always follows the data (B23).

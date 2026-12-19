@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "iiwa_sim/friction_model.hpp"
+#include "iiwa_sim/params.hpp"
 
 namespace iiwa_sim {
 
@@ -37,7 +38,9 @@ class FrictionDrift : public gz::sim::System,
   public:
 #ifdef IIWA_SIM_HAS_SYSTEM_PRIORITY
     // Run after gz_ros2_control (priority 0) in every step (B14).
-    gz::sim::System::PriorityType ConfigurePriority() override { return 100; }
+    gz::sim::System::PriorityType ConfigurePriority() override {
+        return params::friction_drift::system_priority;
+    }
 #endif
 
     // Read the profile from the plugin's SDF (generated from friction.yaml by xacro).
@@ -52,7 +55,8 @@ class FrictionDrift : public gz::sim::System,
         const double delay = element->Get<double>("delay", 0.0).first;
         const std::string topic =
             element->Get<std::string>("truth_topic", "/sim/friction_truth").first;
-        const double rate = element->Get<double>("truth_rate", 100.0).first;
+        const double rate =
+            element->Get<double>("truth_rate", params::friction_drift::truth_rate_hz).first;
         truth_period_ = rate > 0.0 ? 1.0 / rate : 0.0;
         std::vector<FrictionChannel> channels;
         for (auto j = element->FindElement("joint"); j; j = j->GetNextElement("joint")) {
@@ -107,14 +111,14 @@ class FrictionDrift : public gz::sim::System,
                            gz::sim::ComponentState::PeriodicChange);
         }
         // Publish the ground truth used to evaluate the IDS's friction estimate.
-        if (truth_period_ > 0.0 && t + 1e-9 >= next_truth_) {
+        if (truth_period_ > 0.0 && t + testbed::numerics::eps >= next_truth_) {
             next_truth_ = t + truth_period_;
             gz::msgs::Float_V msg;
             auto* stamp = msg.mutable_header()->mutable_stamp();
             const auto ns =
                 std::chrono::duration_cast<std::chrono::nanoseconds>(info.simTime).count();
-            stamp->set_sec(static_cast<int64_t>(ns / 1000000000));
-            stamp->set_nsec(static_cast<int32_t>(ns % 1000000000));
+            stamp->set_sec(static_cast<int64_t>(ns / testbed::units::ns_per_s));
+            stamp->set_nsec(static_cast<int32_t>(ns % testbed::units::ns_per_s));
             for (std::size_t i = 0; i < joints_.size(); ++i) {
                 msg.add_data(static_cast<float>(schedule_.coefficient(i, t)));
             }
@@ -133,7 +137,7 @@ class FrictionDrift : public gz::sim::System,
     FrictionSchedule schedule_;
     gz::transport::Node node_;
     gz::transport::Node::Publisher publisher_;
-    double truth_period_ = 0.01;
+    double truth_period_ = params::friction_drift::truth_period_s;
     double next_truth_ = 0.0;
 };
 

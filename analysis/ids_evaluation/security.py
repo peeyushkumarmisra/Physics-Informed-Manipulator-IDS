@@ -7,6 +7,9 @@ import numpy as np
 import yaml
 
 from ids_evaluation import layout
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "security")
 
 NODE_REPORTS = ("mitm", "rogue", "spoof")
 PUBLISHED = ("forwarded", "injected_tampered", "injected_blind", "spoofed")
@@ -97,7 +100,7 @@ def security_row(export):
     received = int(counts.get("received_trusted", 0))
     published = int(sum(counts.get(k, 0) for k in PUBLISHED))
     peers = int(_max_matched(report or {}, "_subscribers"))
-    foreign = np.asarray(export.get("foreign", np.full(3, np.nan)), dtype=float)
+    foreign = np.asarray(export.get("foreign", np.full(PARAMS.foreign_count, np.nan)), dtype=float)
     rogue = float(np.nansum(foreign)) if np.isfinite(foreign).any() else math.nan
     if report is None:
         mode = "-"

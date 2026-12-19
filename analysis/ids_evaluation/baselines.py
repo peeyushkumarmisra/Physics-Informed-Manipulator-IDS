@@ -17,14 +17,19 @@ import math
 import numpy as np
 
 from ids_evaluation import layout
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "baselines")
+NUMERICS = load("common", "numerics")
+PAYLOAD = load("common", "payload")
 
 
 @dataclass(frozen=True)
 # Debounce 5 windows to raise, 5 windows below half the limit to clear: the IDS rules.
 class DetectorRules:
-    debounce: int = 5
-    clear_count: int = 5
-    hysteresis: float = 0.5
+    debounce: int = PARAMS.debounce_windows
+    clear_count: int = PARAMS.clear_windows
+    hysteresis: float = PARAMS.hysteresis
 
 
 @dataclass(frozen=True)
@@ -33,7 +38,7 @@ class Standardiser:
     std: np.ndarray
 
     @classmethod
-    def fit(cls, x, floor=1e-9):
+    def fit(cls, x, floor=NUMERICS.eps):
         x = np.asarray(x, dtype=float)
         return cls(x.mean(axis=0), np.maximum(x.std(axis=0), floor))
 
@@ -45,7 +50,7 @@ def static_statistic(z):
     return np.abs(z)
 
 
-def ewma_statistic(z, lam=0.2):
+def ewma_statistic(z, lam=PARAMS.ewma_lambda):
     z = np.asarray(z, dtype=float)
     out = np.empty_like(z)
     e = np.zeros(z.shape[1])
@@ -63,7 +68,7 @@ def lowest_quiet_limit(statistic, rules=DetectorRules(), skip=0):
     if len(s) < n:
         raise ValueError("training data shorter than the debounce")
     windows = np.lib.stride_tricks.sliding_window_view(s, n, axis=0)
-    return float(windows.min(axis=-1).max()) * (1.0 + 1e-9) + 1e-12
+    return float(windows.min(axis=-1).max()) * (1.0 + NUMERICS.eps) + NUMERICS.eps_tiny
 
 
 # Per-joint debounce and hysteresis; the primary joint is the one furthest above its limit at
@@ -124,11 +129,11 @@ class MomentumObserver:
     def __init__(
         self,
         urdf,
-        gain=5.0,
+        gain=PARAMS.observer_gain,
         tip_joint="joint_a7",
-        payload_com=(0.0, 0.0, 0.204),
-        payload_inertia=0.008333,
-        guard=0.3,
+        payload_com=PAYLOAD.com_m,
+        payload_inertia=PAYLOAD.inertia_kgm2,
+        guard=PARAMS.observer_guard,
     ):
         import pinocchio as pin
 
@@ -189,4 +194,9 @@ class MomentumObserver:
 
 def measurement_arrays(measurement):
     m = np.asarray(measurement, dtype=float)
-    return m[:, 0], m[:, 3:10], m[:, 10:17], m[:, 17:24]
+    return (
+        m[:, 0],
+        m[:, PARAMS.position_columns : PARAMS.position_columns_end],
+        m[:, PARAMS.velocity_columns : PARAMS.velocity_columns_end],
+        m[:, PARAMS.acceleration_columns : PARAMS.acceleration_columns_end],
+    )

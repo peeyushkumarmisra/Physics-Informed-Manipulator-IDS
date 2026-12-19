@@ -2,6 +2,10 @@ import numpy as np
 
 from ids_experiments.sequencer import Command, Dwell, Move, SetContext
 from ot_bridge.modbus_map import CellCommand, KIND_DWELL, KIND_IDLE, KIND_MOVE
+from testbed_params import load
+
+NUMERICS = load("common", "numerics")
+UNITS = load("common", "units")
 
 ATTACH_NAMES = ("attach",)
 DETACH_NAMES = ("detach", "release")
@@ -55,14 +59,14 @@ class SoftSequencer:
             if isinstance(step, Move):
                 kind = KIND_MOVE
                 target = np.asarray(step.target, dtype=float)
-                duration_ms = int(round(step.duration * 1000.0))
-                done = elapsed >= step.duration - 1e-9
+                duration_ms = int(round(step.duration * UNITS.ms_per_s))
+                done = elapsed >= step.duration - NUMERICS.eps
                 if done:
                     self._hold = target.copy()
             elif isinstance(step, Dwell):
                 kind = KIND_DWELL
                 target = self._hold.copy()
-                done = elapsed >= step.duration - 1e-9
+                done = elapsed >= step.duration - NUMERICS.eps
             if done:
                 self._advance()
         command = CellCommand(

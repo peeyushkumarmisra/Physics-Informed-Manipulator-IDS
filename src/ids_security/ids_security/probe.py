@@ -10,13 +10,17 @@ from std_msgs.msg import UInt8MultiArray
 
 from ids_experiments.shutdown import init, spin_until_shutdown, StopFlag
 from ids_security.latency import pack, summarise, unpack
+from testbed_params import load
+
+PARAMS = load("ids_security", "probe")
+ROS = load("common", "ros")
 
 PING_TOPIC = "/probe/ping"
 PONG_TOPIC = "/probe/pong"
 
 
 def qos():
-    return QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE)
+    return QoSProfile(depth=ROS.stream_qos_depth, reliability=ReliabilityPolicy.RELIABLE)
 
 
 class Pong(Node):
@@ -89,11 +93,11 @@ class Ping(Node):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Round-trip latency probe")
     parser.add_argument("role", choices=("ping", "pong"))
-    parser.add_argument("--count", type=int, default=3000)
-    parser.add_argument("--rate", type=float, default=100.0)
-    parser.add_argument("--size", type=int, default=256)
-    parser.add_argument("--warmup", type=int, default=100)
-    parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument("--count", type=int, default=PARAMS.count)
+    parser.add_argument("--rate", type=float, default=PARAMS.rate_hz)
+    parser.add_argument("--size", type=int, default=PARAMS.size_bytes)
+    parser.add_argument("--warmup", type=int, default=PARAMS.warmup_messages)
+    parser.add_argument("--timeout", type=float, default=PARAMS.timeout_s)
     parser.add_argument("--out", default="")
     args, _ = parser.parse_known_args(argv)
     return args

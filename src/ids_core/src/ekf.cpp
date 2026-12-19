@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ids_core/params.hpp"
+
 namespace ids_core {
 
 Ekf::Ekf(ClosedLoopModel& model, const EkfConfig& config, EstimatorMode mode)
@@ -158,7 +160,7 @@ const EkfOutput& Ekf::update(const Vec7& q_measured, const Vec7& v_measured,
             out_.disturbance += phi_inv * (v_measured - probe.v);
         }
     }
-    out_.disturbance_std = cov_d.diagonal().cwiseMax(1e-24).cwiseSqrt();
+    out_.disturbance_std = cov_d.diagonal().cwiseMax(params::ekf::std_floor_squared).cwiseSqrt();
     out_.friction_updated = friction;
     last_q_ = q_measured;
     last_v_ = v_measured;

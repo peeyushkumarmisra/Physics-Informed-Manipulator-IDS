@@ -14,34 +14,42 @@ from ids_experiments.shutdown import init, spin_until_shutdown, StopFlag
 from ids_experiments.startup import StartupGate
 from ids_experiments.trajectory import move_duration
 from ids_interfaces.msg import JointReference
+from testbed_params import load
 
-VELOCITY_LIMITS = np.array([1.4834, 1.4834, 1.7452, 1.3089, 2.2688, 2.356, 2.356])
+PARAMS = load("ids_experiments", "plc_planner")
+CELL = load("common", "cell")
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
+
+VELOCITY_LIMITS = np.array(ROBOT.velocity_limits_rad_s)
 
 
 class PlcPlanner(Node):
 
     def __init__(self):
         super().__init__("plc_planner")
-        self.declare_parameter("scan_period", 0.01)
-        self.declare_parameter("start_delay", 2.0)
-        self.declare_parameter("cycles", 0)
-        self.declare_parameter("payload_mass", 5.0)
-        self.declare_parameter("source", [-0.5, 0.0])
-        self.declare_parameter("destination", [0.0, 0.5])
-        self.declare_parameter("hover_height", 0.25)
-        self.declare_parameter("grab_height", 0.10)
-        self.declare_parameter("drop_height", 0.11)
-        self.declare_parameter("travel_time", 4.0)
-        self.declare_parameter("approach_time", 2.0)
-        self.declare_parameter("dwell", 0.5)
-        self.declare_parameter("speed_scale", 0.5)
-        self.declare_parameter("max_acceleration", 2.0)
+        self.declare_parameter("scan_period", CELL.scan_period_s)
+        self.declare_parameter("start_delay", PARAMS.start_delay_s)
+        self.declare_parameter("cycles", PARAMS.cycles)
+        self.declare_parameter("payload_mass", PAYLOAD.mass_kg)
+        self.declare_parameter("source", list(CELL.source_xy))
+        self.declare_parameter("destination", list(CELL.destination_xy))
+        self.declare_parameter("hover_height", CELL.hover_height_m)
+        self.declare_parameter("grab_height", CELL.grab_height_m)
+        self.declare_parameter("drop_height", CELL.drop_height_m)
+        self.declare_parameter("travel_time", CELL.travel_time_s)
+        self.declare_parameter("approach_time", CELL.approach_time_s)
+        self.declare_parameter("dwell", CELL.dwell_s)
+        self.declare_parameter("speed_scale", CELL.speed_scale)
+        self.declare_parameter("max_acceleration", CELL.max_acceleration_rad_s2)
         self.declare_parameter("wait_for_gripper", True)
-        self.declare_parameter("gripper_warning", 30.0)
+        self.declare_parameter("gripper_warning", PARAMS.gripper_warning_s)
         self.declare_parameter("seat_parts", True)
         self.declare_parameter("world", "cell")
         self.declare_parameter("payload_name", "payload")
-        self.declare_parameter("mirror_domain", -1)
+        self.declare_parameter("mirror_domain", PARAMS.mirror_domain)
         self._joint_positions = None
         self._description = None
         self._sequencer = None
@@ -65,7 +73,9 @@ class PlcPlanner(Node):
             reliability=ReliabilityPolicy.RELIABLE,
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
         )
-        self._reference_pub = self.create_publisher(JointReference, "/plc/reference", 100)
+        self._reference_pub = self.create_publisher(
+            JointReference, "/plc/reference", ROS.stream_qos_depth
+        )
         self.extra_nodes = []
         self._mirror_pub = None
         mirror = int(self.get_parameter("mirror_domain").value)
@@ -73,14 +83,20 @@ class PlcPlanner(Node):
             context = Context()
             init(args=[], context=context, domain_id=mirror)
             node = Node("plc_mirror", context=context)
-            self._mirror_pub = node.create_publisher(JointReference, "/plc/reference", 100)
+            self._mirror_pub = node.create_publisher(
+                JointReference, "/plc/reference", ROS.stream_qos_depth
+            )
             self.extra_nodes.append(node)
             self.get_logger().info(f"mirroring /plc/reference onto the monitor domain {mirror}")
-        self._attach_pub = self.create_publisher(Empty, "/gripper/attach", 10)
-        self._detach_pub = self.create_publisher(Empty, "/gripper/detach", 10)
-        self.create_subscription(JointState, "/joint_states", self._on_joint_states, 10)
+        self._attach_pub = self.create_publisher(Empty, "/gripper/attach", ROS.event_qos_depth)
+        self._detach_pub = self.create_publisher(Empty, "/gripper/detach", ROS.event_qos_depth)
+        self.create_subscription(
+            JointState, "/joint_states", self._on_joint_states, ROS.event_qos_depth
+        )
         self.create_subscription(String, "/robot_description", self._on_description, latched)
-        self.create_subscription(String, "/gripper/state", self._on_gripper_state, 10)
+        self.create_subscription(
+            String, "/gripper/state", self._on_gripper_state, ROS.event_qos_depth
+        )
         self.create_timer(self.get_parameter("scan_period").value, self._scan)
         self.get_logger().info("waiting for /joint_states, /robot_description and the gripper")
 
@@ -111,7 +127,7 @@ class PlcPlanner(Node):
             s: {k: solutions[f"{s}_{k}"] for k in ("hover", "grab", "drop")} for s in ("a", "b")
         }
         limits = VELOCITY_LIMITS * p("speed_scale")
-        accel = np.full(7, p("max_acceleration"))
+        accel = np.full(ROBOT.dof, p("max_acceleration"))
         travel = max(
             p("travel_time"),
             move_duration(stations["a"]["hover"], stations["b"]["hover"], limits, accel),
@@ -133,7 +149,7 @@ class PlcPlanner(Node):
 
     def _scan(self):
         now = self.get_clock().now()
-        t = now.nanoseconds * 1e-9
+        t = now.nanoseconds * UNITS.ns_to_s
         if self._sequencer is None:
             inputs = self._joint_positions is not None and self._description is not None
             detach, ready = self._gate.step(t, inputs, self._gripper_state)

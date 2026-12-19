@@ -24,6 +24,11 @@ from dataclasses import dataclass
 import math
 
 import numpy as np
+from testbed_params import load
+
+PARAMS = load("ids_attacks", "library")
+NUMERICS = load("common", "numerics")
+ROBOT = load("common", "robot")
 
 # Every kind the scenario format accepts.
 KINDS = (
@@ -40,7 +45,7 @@ KINDS = (
 )
 # Kinds that need a history of past samples.
 LAGGED = ("replay", "delay")
-DOF = 7
+DOF = ROBOT.dof
 
 
 # One attack event; joints are 0-based (0 = a1).
@@ -128,7 +133,7 @@ def make_attack(
     frequency = _finite(frequency, "frequency")
     lag = _finite(lag, "lag")
     values = magnitudes or (magnitude,)
-    if kind == "coordinated" and len(joints) < 2:
+    if kind == "coordinated" and len(joints) < PARAMS.coordinated_min_joints:
         raise ValueError("coordinated attacks need at least two joints")
     if kind == "sine" and frequency <= 0.0:
         raise ValueError("sine attacks need frequency > 0")
@@ -235,7 +240,7 @@ class AttackSchedule:
             a2[j] = 0.0
         elif kind == "replay":
             segment = state["segment"]
-            period = max(attack.lag, 1e-9)
+            period = max(attack.lag, NUMERICS.eps)
             target = segment[0][0] + math.fmod(tau, period)
             chosen = segment[0]
             for sample in segment:

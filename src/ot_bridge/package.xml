@@ -7,6 +7,7 @@
   <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>testbed_params</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>ids_interfaces</exec_depend>

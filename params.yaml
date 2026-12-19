@@ -1,0 +1,515 @@
+# params.yaml: every number the code uses; change `tunable` ones for experiments, not `fixed` ones.
+
+# --- common: shared by several packages ---
+common:
+    robot:
+        fixed:  # do not touch
+            dof: 7
+            home_rad: [0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0]
+            kp: [800.0, 800.0, 600.0, 600.0, 250.0, 150.0, 50.0]
+            kd: [64.6, 81.6, 32.4, 32.0, 6.4, 3.8, 1.4]
+            effort_limits_nm: [320.0, 320.0, 176.0, 176.0, 110.0, 40.0, 40.0]
+            velocity_limits_rad_s: [1.4834, 1.4834, 1.7452, 1.3089, 2.2688, 2.356, 2.356]
+    payload:
+        fixed:  # do not touch
+            com_m: [0.0, 0.0, 0.204]
+            inertia_kgm2: 0.008333
+            mass_kg: 5.0
+            size_m: 0.1
+    cell:
+        tunable:  # safe to change
+            scan_period_s: 0.01
+            source_xy: [-0.5, 0.0]
+            destination_xy: [0.0, 0.5]
+            hover_height_m: 0.25
+            grab_height_m: 0.1
+            drop_height_m: 0.11
+            travel_time_s: 4.0
+            approach_time_s: 2.0
+            dwell_s: 0.5
+            speed_scale: 0.5
+            max_acceleration_rad_s2: 2.0
+    ros:
+        tunable:  # safe to change
+            stream_qos_depth: 100
+            event_qos_depth: 10
+    dds:
+        fixed:  # do not touch
+            monitor_domain: 20
+            max_domain_id: 232
+    modbus:
+        fixed:  # do not touch
+            port: 502
+            u16_max: 65535
+    replay_layout:
+        fixed:  # do not touch
+            reference_columns: 25
+            measurement_columns: 24
+            replay_columns: 57
+    units:
+        fixed:  # do not touch
+            ns_to_s: 1.0e-09
+            s_per_h: 3600.0
+            ms_per_s: 1000.0
+            percent: 100.0
+            ns_to_ms: 1.0e-06
+            s_to_ns: 1000000000.0
+            ns_per_s: 1000000000
+    numerics:
+        fixed:  # do not touch
+            eps: 1.0e-09
+            eps_tiny: 1.0e-12
+
+# --- iiwa_controllers ---
+iiwa_controllers:
+    encoder_model:
+        tunable:  # safe to change
+            velocity_noise_rad_s: 0.001
+        fixed:  # do not touch
+            position_bits: 20
+    reference_tracking_controller:
+        tunable:  # safe to change
+            measurement_decimation: 10
+            warn_throttle_ms: 5000
+        fixed:  # do not touch
+            fallback_update_rate_hz: 1000
+    tracking_core:
+        tunable:  # safe to change
+            reference_hold_s: 0.05
+            reference_timeout_s: 0.5
+            resume_time_s: 0.5
+            overrun_factor: 2.5
+        fixed:  # do not touch
+            nominal_period_s: 0.001
+            tick_period_ns: 1000000
+
+# --- iiwa_sim ---
+iiwa_sim:
+    friction_drift:
+        tunable:  # safe to change
+            truth_rate_hz: 100.0
+            truth_period_s: 0.01
+        fixed:  # do not touch
+            system_priority: 100
+
+# --- ids_core ---
+ids_core:
+    bench_ids_step:
+        tunable:  # safe to change
+            samples: 5000
+            physics_std: 0.3
+            warmup_steps: 200
+            percentiles: [0.5, 0.9, 0.99]
+    calibration:
+        tunable:  # safe to change
+            default_limit: 4.0
+            settle_time_constants: 2.0
+            min_samples_after_settle: 10
+            simulated_hours: 20.0
+            seed_limit: 7
+            seed_slow_limit: 11
+    config:
+        tunable:  # safe to change
+            reference_hold_s: 0.05
+            q_position: 1.0e-11
+            q_velocity: 1.0e-07
+            q_friction: 1.0e-09
+            r_position: 1.0e-10
+            r_velocity: 1.0e-06
+            p0_position: 1.0e-08
+            p0_velocity: 1.0e-06
+            friction_max: 50.0
+            nis_gate: 36.1
+            rollback_steps: 50
+            tau_fast_s: 0.0448
+            tau_slow_s: 1.995
+            false_alarm_budget_per_hour: 0.125
+            debounce: 5
+            clear_count: 5
+            hysteresis: 0.5
+            sigma_floor: 0.001
+            nominal_rate_hz: 100.0
+            max_steps_per_window: 100
+            context_guard: 0.3
+        fixed:  # do not touch
+            controller_period_s: 0.001
+    detector:
+        tunable:  # safe to change
+            default_limit: 4.0
+    dual_ewma:
+        fixed:  # do not touch
+            history: 128
+            initial_lambda_fast: 0.2
+            initial_lambda_slow: 0.005
+    ekf:
+        fixed:  # do not touch
+            history: 256
+            std_floor_squared: 1.0e-24
+    ids_pipeline:
+        tunable:  # safe to change
+            settle_time_constants: 2.0
+            min_calibration_samples: 100
+        fixed:  # do not touch
+            long_ago_s: 1000000000.0
+    reference_track:
+        fixed:  # do not touch
+            capacity: 512
+    replay:
+        tunable:  # safe to change
+            warmup_s: 2.0
+            calibration_duration_s: 120.0
+        fixed:  # do not touch
+            reference_context_column: 2
+            reference_mass_column: 3
+            reference_position_column: 4
+            reference_velocity_column: 11
+            reference_acceleration_column: 18
+            measurement_halted_column: 2
+            measurement_position_column: 3
+            measurement_velocity_column: 10
+            measurement_torque_column: 17
+    limit_selection:
+        tunable:  # safe to change
+            warmup_time_constants: 20.0
+            grid_start: 2.0
+            grid_end: 6.0
+            grid_step: 0.25
+            min_alarms_for_fit: 10.0
+            max_limit: 8.0
+
+# --- ids_ros ---
+ids_ros:
+    ids_node:
+        tunable:  # safe to change
+            calibration_duration_s: 120.0
+            warmup_s: 2.0
+
+# --- ids_attacks ---
+ids_attacks:
+    cover:
+        tunable:  # safe to change
+            hold_s: 0.05
+            history: 1024
+    library:
+        fixed:  # do not touch
+            coordinated_min_joints: 2
+
+# --- ids_experiments ---
+ids_experiments:
+    kinematics:
+        tunable:  # safe to change
+            position_tolerance_m: 0.001
+            axis_tolerance: 0.01
+        fixed:  # do not touch
+            tool_axis_down: [0.0, 0.0, -1.0]
+    mitm_node:
+        tunable:  # safe to change
+            reference_hold_s: 0.05
+    plc_planner:
+        tunable:  # safe to change
+            start_delay_s: 2.0
+            cycles: 0
+            gripper_warning_s: 30.0
+            mirror_domain: -1
+    reports:
+        tunable:  # safe to change
+            period_s: 1.0
+    rogue_node:
+        tunable:  # safe to change
+            rate_hz: 100.0
+            blind_after_s: 1.0
+    shutdown:
+        tunable:  # safe to change
+            period_s: 0.1
+            join_timeout_s: 2.0
+            executor_timeout_s: 1.0
+    spoof_node:
+        tunable:  # safe to change
+            rate_hz: 100.0
+    startup:
+        tunable:  # safe to change
+            detach_period_s: 0.1
+
+# --- ids_bringup ---
+ids_bringup:
+    campaign_runner:
+        tunable:  # safe to change
+            pause_s: 5.0
+    cell:
+        tunable:  # safe to change
+            heartbeat_age_s: 5.0
+    cell_agent:
+        tunable:  # safe to change
+            stop_timeout_s: 10.0
+            period_s: 0.5
+            stop_grace_s: 2.0
+            poll_s: 0.1
+    monitor:
+        tunable:  # safe to change
+            saturation_warning: 0.01
+    monitor_bridge:
+        tunable:  # safe to change
+            progress_period_s: 30.0
+    runs:
+        tunable:  # safe to change
+            gazebo_stop_timeout_s: 5.0
+            gazebo_settle_s: 2.0
+            gazebo_poll_s: 0.2
+        fixed:  # do not touch
+            payload_pose: [-0.5, 0.0, 0.05]
+    supervisor_node:
+        tunable:  # safe to change
+            duration_s: 60.0
+            start_timeout_s: 300.0
+            progress_period_s: 30.0
+            saturation_warning: 0.01
+            spin_timeout_s: 0.1
+
+# --- ids_security ---
+ids_security:
+    latency:
+        tunable:  # safe to change
+            rtt_percentiles: [50.0, 95.0, 99.0]
+    overhead:
+        tunable:  # safe to change
+            count: 3000
+            rate_hz: 100.0
+            size_bytes: 256
+            wait_timeout_s: 10
+        fixed:  # do not touch
+            secure_domain: 30
+            plain_domain: 31
+    policy:
+        tunable:  # safe to change
+            validity_days: 3650
+    probe:
+        tunable:  # safe to change
+            count: 3000
+            rate_hz: 100.0
+            size_bytes: 256
+            warmup_messages: 100
+            timeout_s: 60.0
+
+# --- ot_bridge ---
+ot_bridge:
+    attacker_proxy:
+        tunable:  # safe to change
+            arp_period_s: 2.0
+    eng_ws:
+        tunable:  # safe to change
+            station: 1
+            joint: 3
+            bias_counts: 20000
+            login_timeout_s: 10
+            upload_timeout_s: 20
+            compile_timeout_s: 60
+    hmi:
+        tunable:  # safe to change
+            period_s: 0.5
+        fixed:  # do not touch
+            listen_port: 8081
+    modbus_attacks:
+        tunable:  # safe to change
+            block_period_s: 1.0
+    modbus_io:
+        tunable:  # safe to change
+            timeout_s: 1.0
+        fixed:  # do not touch
+            fc_coil: 1
+            fc_discrete: 2
+            fc_holding: 3
+            fc_input: 4
+            holding_size: 64
+            input_size: 16
+    modbus_map:
+        fixed:  # do not touch
+            q_scale: 10000.0
+            q_offset_rad: 3.3
+            kind_idle: 0
+            kind_move: 1
+            kind_dwell: 2
+            reg_seq: 0
+            reg_step: 1
+            reg_kind: 2
+            reg_duration_ms: 3
+            reg_context: 4
+            reg_gripper: 5
+            reg_passes: 6
+            reg_finished: 7
+            reg_qtarget: 10
+            coil_run: 0
+            coil_ids_alarm: 8
+            coil_safe_stop: 9
+            coil_count: 16
+            status_base: 40
+            status_halted: 0
+            status_step_ack: 1
+            status_reference_seq: 2
+            status_registers: 4
+            move_duration_max_ms: 65000
+    range_control:
+        tunable:  # safe to change
+            snaplen_bytes: 512
+            stop_timeout_s: 10
+    soft_plc:
+        tunable:  # safe to change
+            join_timeout_s: 2.0
+    soft_plc_node:
+        tunable:  # safe to change
+            cycles: 0
+
+# --- ids_evaluation: used by the offline analysis in analysis/ ---
+ids_evaluation:
+    bag:
+        fixed:  # do not touch
+            gripper_columns: 2
+            alarm_topic_columns: 2
+            limit_count: 4
+            friction_truth_values: 14
+    baselines:
+        tunable:  # safe to change
+            debounce_windows: 5
+            clear_windows: 5
+            hysteresis: 0.5
+            ewma_lambda: 0.2
+            observer_gain: 5.0
+            observer_guard: 0.3
+        fixed:  # do not touch
+            position_columns: 3
+            position_columns_end: 10
+            velocity_columns: 10
+            velocity_columns_end: 17
+            acceleration_columns: 17
+            acceleration_columns_end: 24
+    cli:
+        tunable:  # safe to change
+            grace_s: 1.0
+            tail_s: 30.0
+            replay_duration_s: 120.0
+            open_event_span_s: 10.0
+            plot_before_s: 5.0
+            plot_after_s: 10.0
+        fixed:  # do not touch
+            limit_count: 4
+            truth_joint_columns_end: 8
+    halt:
+        tunable:  # safe to change
+            settle_s: 0.5
+            alarm_lookback_s: 0.5
+        fixed:  # do not touch
+            time_halted_columns: [0, 2]
+            position_columns: 3
+            position_columns_end: 10
+            velocity_columns: 10
+            velocity_columns_end: 17
+    layout:
+        fixed:  # do not touch
+            status_scalar_columns: [0, 1, 2, 3, 4, 5]
+            limit_column: 41
+            status_columns: 42
+            mode_armed: 2
+            attack_columns: 6
+            friction_truth_columns: 15
+            disturbance_columns: 6
+            disturbance_columns_end: 13
+            fast_columns: 13
+            fast_columns_end: 20
+            slow_columns: 20
+            slow_columns_end: 27
+            command_columns: 27
+            command_columns_end: 34
+            friction_columns: 34
+            friction_columns_end: 41
+            replay_scalar_columns: 8
+            replay_disturbance_columns: 8
+            replay_disturbance_columns_end: 15
+            replay_fast_columns: 15
+            replay_fast_columns_end: 22
+            replay_slow_columns: 22
+            replay_slow_columns_end: 29
+            replay_command_columns: 29
+            replay_command_columns_end: 36
+            replay_friction_columns: 36
+            replay_friction_columns_end: 43
+            replay_physics_alarm_columns: 43
+            replay_physics_alarm_columns_end: 50
+            replay_command_error_columns: 50
+            replay_command_error_columns_end: 57
+    metrics:
+        tunable:  # safe to change
+            warmup_s: 3.99
+            grace_s: 1.0
+            tail_s: 30.0
+        fixed:  # do not touch
+            window_period_s: 0.01
+    pipeline:
+        tunable:  # safe to change
+            warmup_s: 3.99
+            grace_s: 1.0
+            tail_s: 30.0
+            training_warmup_s: 2.0
+            replay_duration_s: 120.0
+            replay_tolerance: 0.002
+            replay_agree: 0.001
+            min_training_windows: 100
+    plots:
+        tunable:  # safe to change
+            warmup_s: 3.99
+            bin_width_s: 0.5
+            grid_linewidth: 0.6
+            font_size: 9
+            title_size: 10
+            line_width: 1.4
+            statistic_label_y: 0.005
+            friction_grid_rows: 2
+            friction_grid_cols: 4
+            legend_panel: 7
+            small_font_size: 8
+            limit_line_width: 1.0
+            limit_dash: [0, [4, 3]]
+            limit_zorder: 4
+            limit_label_x: 0.06
+            legend_anchor: [0.0, -0.02]
+            legend_columns: 3
+            title_x: 0.01
+            suptitle_size: 11
+            dpi: 150
+            friction_figsize: [10, 5.2]
+            alarm_strip_height: 0.035
+            alarm_strip_zorder: 3
+            onset_line_width: 0.8
+            onset_dash: [0, [1, 2]]
+            onset_zorder: 2
+            tiny_font_size: 7.5
+            panel_width: 9
+            estimate_zorder: 2
+            truth_line_width: 1.2
+            truth_zorder: 3
+            friction_tail_s: 10.0
+            alarm_strip_min_s: 0.15
+            panel_height: 2.8
+            y_floor: 0.02
+            y_floor_margin: 0.8
+            y_value_floor: 0.001
+        fixed:  # do not touch
+            friction_delay_s: 30.0
+            friction_initial: [4.0, 4.0, 2.0, 2.0, 0.4, 0.2, 0.1]
+            friction_rate: [0.004, 0.004, 0.002, 0.002, 0.0004, 0.0002, 0.0001]
+            friction_max: [8.0, 8.0, 4.0, 4.0, 0.8, 0.4, 0.2]
+            window_period_s: 0.01
+    replay:
+        tunable:  # safe to change
+            replay_duration_s: 120.0
+            training_warmup_s: 2.0
+    report:
+        tunable:  # safe to change
+            digits: 3
+    security:
+        fixed:  # do not touch
+            foreign_count: 3
+
+# --- plc: used by plc/teach_point.py ---
+plc:
+    teach_point:
+        fixed:  # do not touch
+            gripper_actions: [1, 2, 3]

@@ -17,6 +17,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "ids_core/params.hpp"
+
 namespace ids_core {
 
 namespace {
@@ -185,11 +187,12 @@ ReplayResult replay(const IdsConfig& config, const std::string& urdf, const Arra
             iiwa_control_law::ReferenceSample sample;
             sample.stamp = s[0];
             sample.seq = static_cast<std::uint64_t>(s[1]);
-            sample.payload_context = static_cast<std::uint8_t>(s[2]);
-            sample.payload_mass = s[3];
-            sample.position = at7(s + 4);
-            sample.velocity = at7(s + 11);
-            sample.acceleration = at7(s + 18);
+            sample.payload_context =
+                static_cast<std::uint8_t>(s[params::replay::reference_context_column]);
+            sample.payload_mass = s[params::replay::reference_mass_column];
+            sample.position = at7(s + params::replay::reference_position_column);
+            sample.velocity = at7(s + params::replay::reference_velocity_column);
+            sample.acceleration = at7(s + params::replay::reference_acceleration_column);
             ids.addReference(sample);
             if (!have_reference) {
                 first_reference = sample.stamp;
@@ -204,10 +207,10 @@ ReplayResult replay(const IdsConfig& config, const std::string& urdf, const Arra
         Measurement x;
         x.stamp = stamp;
         x.reference_seq = static_cast<std::uint64_t>(m[1]);
-        x.halted = m[2] > 0.5;
-        x.q = at7(m + 3);
-        x.v = at7(m + 10);
-        x.tau = at7(m + 17);
+        x.halted = m[params::replay::measurement_halted_column] > 0.5;
+        x.q = at7(m + params::replay::measurement_position_column);
+        x.v = at7(m + params::replay::measurement_velocity_column);
+        x.tau = at7(m + params::replay::measurement_torque_column);
         const IdsOutput& o = ids.process(x);
         if (first_window < 0.0) {
             first_window = stamp;

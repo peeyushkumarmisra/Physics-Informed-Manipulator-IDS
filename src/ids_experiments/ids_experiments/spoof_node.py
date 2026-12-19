@@ -7,6 +7,10 @@ from ids_experiments.rogue import blind_position, HOME, JOINT_NAMES, MARK, spoof
 from ids_experiments.scenario import load_scenario
 from ids_experiments.shutdown import init, spin_until_shutdown, StopFlag
 from ids_interfaces.msg import JointReference
+from testbed_params import load
+
+PARAMS = load("ids_experiments", "spoof_node")
+ROS = load("common", "ros")
 
 
 class JointStateSpoofer(Node):
@@ -16,7 +20,7 @@ class JointStateSpoofer(Node):
         self.declare_parameter("scenario_file", "")
         self.declare_parameter("listen_topic", "/plc/reference")
         self.declare_parameter("output_topic", "/joint_states")
-        self.declare_parameter("rate", 100.0)
+        self.declare_parameter("rate", PARAMS.rate_hz)
         self.declare_parameter("blind", False)
         self.declare_parameter("home", list(HOME))
         self.declare_parameter("report_file", "")
@@ -36,9 +40,14 @@ class JointStateSpoofer(Node):
                 "output_topic": self.get_parameter("output_topic").value,
             },
         )
-        self._out = self.create_publisher(JointState, self.get_parameter("output_topic").value, 10)
+        self._out = self.create_publisher(
+            JointState, self.get_parameter("output_topic").value, ROS.event_qos_depth
+        )
         self._listen = self.create_subscription(
-            JointReference, self.get_parameter("listen_topic").value, self._on_trusted, 100
+            JointReference,
+            self.get_parameter("listen_topic").value,
+            self._on_trusted,
+            ROS.stream_qos_depth,
         )
         self.create_timer(1.0 / float(self.get_parameter("rate").value), self._tick)
         self.get_logger().warn(

@@ -2,6 +2,10 @@ import numpy as np
 
 from ids_experiments.trajectory import quintic
 from ot_bridge.modbus_map import DOF, KIND_MOVE
+from testbed_params import load
+
+NUMERICS = load("common", "numerics")
+UNITS = load("common", "units")
 
 
 class TrajectoryGenerator:
@@ -24,9 +28,9 @@ class TrajectoryGenerator:
             self._from = self._hold.copy()
         elapsed = t - self._started_at
         if command.kind == KIND_MOVE:
-            duration = command.duration_ms / 1000.0
+            duration = command.duration_ms / UNITS.ms_per_s
             position, velocity, acceleration = quintic(self._from, target, duration, elapsed)
-            if duration <= 0.0 or elapsed >= duration - 1e-9:
+            if duration <= 0.0 or elapsed >= duration - NUMERICS.eps:
                 self._hold = target.copy()
             return position, velocity, acceleration
         self._hold = target.copy()

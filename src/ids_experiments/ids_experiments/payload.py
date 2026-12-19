@@ -1,3 +1,6 @@
+from testbed_params import load
+
+PAYLOAD = load("common", "payload")
 # =============================================================================
 #  payload.py - the workpiece the robot carries
 # -----------------------------------------------------------------------------
@@ -5,7 +8,7 @@
 #  the payload the controller and the IDS assume (iiwa_control_law defaultPayload).
 # =============================================================================
 
-CUBE_SIZE = 0.1
+CUBE_SIZE = PAYLOAD.size_m
 
 
 # Solid cube: I = m * s^2 / 6 about each axis.

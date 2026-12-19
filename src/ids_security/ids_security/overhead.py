@@ -9,9 +9,12 @@ import time
 import yaml
 
 from ids_security.latency import overhead, report_lines
+from testbed_params import load
 
-SECURE_DOMAIN = 30
-PLAIN_DOMAIN = 31
+PARAMS = load("ids_security", "overhead")
+
+SECURE_DOMAIN = PARAMS.secure_domain
+PLAIN_DOMAIN = PARAMS.plain_domain
 MODES = ("sros2", "plain")
 
 
@@ -49,7 +52,7 @@ def run_pong(popen=subprocess.Popen, wait_forever=None):
                 os.killpg(p.pid, signal.SIGINT)
         for p in procs:
             try:
-                p.wait(timeout=10)
+                p.wait(timeout=PARAMS.wait_timeout_s)
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
     return 0
@@ -93,9 +96,9 @@ def parse_args(argv=None):
     )
     parser.add_argument("role", choices=("ping", "pong"))
     parser.add_argument("--out", default="/ws/data/cell/overhead")
-    parser.add_argument("--count", type=int, default=3000)
-    parser.add_argument("--rate", type=float, default=100.0)
-    parser.add_argument("--size", type=int, default=256)
+    parser.add_argument("--count", type=int, default=PARAMS.count)
+    parser.add_argument("--rate", type=float, default=PARAMS.rate_hz)
+    parser.add_argument("--size", type=int, default=PARAMS.size_bytes)
     return parser.parse_args(argv)
 
 

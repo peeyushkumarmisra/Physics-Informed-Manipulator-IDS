@@ -6,6 +6,9 @@ import sys
 import numpy as np
 
 from ids_evaluation import bag, halt, layout, pipeline, plots, replay, report, security
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "cli")
 
 
 def _campaign_default():
@@ -36,7 +39,7 @@ def _inputs(parser):
     parser.add_argument(
         "--limits",
         type=float,
-        nargs=4,
+        nargs=PARAMS.limit_count,
         default=None,
         metavar=("V2", "V2_SLOW", "THESIS", "THESIS_SLOW"),
         help="limits for exports that do not carry them",
@@ -85,7 +88,7 @@ def _figures(out_dir, export, series, zoom=True):
     files.append(path)
     if zoom and events:
         ev = events[0]
-        end = ev.end if math.isfinite(ev.end) else ev.start + 10.0
+        end = ev.end if math.isfinite(ev.end) else ev.start + PARAMS.open_event_span_s
         joint = ev.joints[0] if len(ev.joints) == 1 else None
         path = os.path.join(out_dir, f"{name}_attack.png")
         plots.statistics_figure(
@@ -95,7 +98,7 @@ def _figures(out_dir, export, series, zoom=True):
             f"{name}: attack window",
             path,
             joint=joint,
-            xlim=(ev.start - 5.0, end + 10.0),
+            xlim=(ev.start - PARAMS.plot_before_s, end + PARAMS.plot_after_s),
             binw=None,
         )
         files.append(path)
@@ -108,7 +111,7 @@ def _figures(out_dir, export, series, zoom=True):
             v2[0].status,
             start,
             truth[:, 0] if len(truth) else None,
-            truth[:, 1:8] if len(truth) else None,
+            truth[:, 1 : PARAMS.truth_joint_columns_end] if len(truth) else None,
             f"{name}: friction estimate vs truth",
             path,
         )
@@ -192,8 +195,8 @@ def evaluate_main(argv=None):
     p = argparse.ArgumentParser(description="Score the live IDS instances on recorded runs")
     _inputs(p)
     p.add_argument("--out", required=True)
-    p.add_argument("--grace", type=float, default=1.0)
-    p.add_argument("--tail", type=float, default=30.0)
+    p.add_argument("--grace", type=float, default=PARAMS.grace_s)
+    p.add_argument("--tail", type=float, default=PARAMS.tail_s)
     p.add_argument("--no-plots", action="store_true")
     args = p.parse_args(argv)
     results, figures = [], []
@@ -228,7 +231,7 @@ def compare_main(argv=None):
     p.add_argument("--train", required=True, help="nominal run used for training")
     p.add_argument("--out", required=True)
     p.add_argument("--urdf", default=None)
-    p.add_argument("--duration", type=float, default=120.0)
+    p.add_argument("--duration", type=float, default=PARAMS.replay_duration_s)
     p.add_argument("--skip-replay", action="store_true")
     p.add_argument("--skip-momentum", action="store_true")
     p.add_argument("--replay-binary", default=None)
@@ -347,7 +350,7 @@ def replay_main(argv=None):
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument("--calibration")
     group.add_argument("--calibrate")
-    p.add_argument("--duration", type=float, default=120.0)
+    p.add_argument("--duration", type=float, default=PARAMS.replay_duration_s)
     p.add_argument("--set", action="append", default=[], dest="overrides")
     p.add_argument("--calibration-dir", default=pipeline.DEFAULT_CALIBRATION_DIR)
     args = p.parse_args(argv)

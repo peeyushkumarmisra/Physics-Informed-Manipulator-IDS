@@ -19,6 +19,7 @@
 #include "ids_core/detector.hpp"
 #include "ids_core/dual_ewma.hpp"
 #include "ids_core/ekf.hpp"
+#include "ids_core/params.hpp"
 #include "ids_core/reference_track.hpp"
 #include "iiwa_control_law/robot_model.hpp"
 
@@ -102,7 +103,7 @@ class IdsPipeline {
     int context_ = -1;
     double context_mass_ = 0.0;
     // Time of the last trusted payload change (for the context guard).
-    double context_change_ = -1e9;
+    double context_change_ = -params::ids_pipeline::long_ago_s;
     bool use_slow_ = false;
     bool use_command_ = false;
     int primary_joint_ = -1;

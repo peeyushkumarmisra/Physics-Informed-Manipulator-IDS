@@ -4,6 +4,11 @@ import numpy as np
 
 from ids_attacks.library import AttackSchedule, DOF, Truth
 from ot_bridge.modbus_map import CellCommand, REG_CONTEXT
+from testbed_params import load
+
+PARAMS = load("ot_bridge", "modbus_attacks")
+MODBUS = load("common", "modbus")
+NUMERICS = load("common", "numerics")
 
 
 @dataclass(frozen=True)
@@ -23,7 +28,7 @@ class BlockAttack:
     kind: str
     start: float
     duration: float
-    period: float = 1.0
+    period: float = PARAMS.block_period_s
 
     def active(self, t):
         return self.start <= t < self.start + self.duration
@@ -60,7 +65,7 @@ class ModbusAttacker:
         command.q_target = np.asarray(q2, dtype=float)
         out = command.to_registers()
         if self._payload is not None and self._payload.active(t):
-            out[REG_CONTEXT] = int(self._payload.value) & 0xFFFF
+            out[REG_CONTEXT] = int(self._payload.value) & MODBUS.u16_max
             if not truth.attack_active:
                 truth = _payload_truth(self._payload.event_id)
         return out, truth
@@ -72,7 +77,7 @@ class ModbusAttacker:
             return list(self._frozen), _block_truth(self._block)
         if self._block.kind == "replay" and self._record:
             tau = t - self._block.start
-            period = max(self._block.period, 1e-9)
+            period = max(self._block.period, NUMERICS.eps)
             base = self._record[0][0]
             target = base + (tau % period)
             chosen = self._record[0][1]

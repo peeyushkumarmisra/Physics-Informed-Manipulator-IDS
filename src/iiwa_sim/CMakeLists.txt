@@ -10,6 +10,9 @@
 cmake_minimum_required(VERSION 3.16)
 project(iiwa_sim VERSION 1.2.0 LANGUAGES CXX)
 
+# Numbers come from the repository's params.yaml through a generated header.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../testbed_params/cmake/testbed_params.cmake)
+
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 20)
 endif()
@@ -59,6 +62,8 @@ int main() { return 0; }
     gz-plugin2::register
     gz-transport13::gz-transport13
     gz-msgs10::gz-msgs10)
+  # numbers from params.yaml, as the generated header iiwa_sim/params.hpp
+  testbed_params_header(iiwa_friction_drift)
   if(IIWA_SIM_HAS_SYSTEM_PRIORITY)
     target_compile_definitions(iiwa_friction_drift PRIVATE IIWA_SIM_HAS_SYSTEM_PRIORITY)
   else()

@@ -27,6 +27,7 @@
 #include "ids_interfaces/msg/joint_measurement.hpp"
 #include "ids_interfaces/msg/joint_reference.hpp"
 #include "iiwa_controllers/encoder_model.hpp"
+#include "iiwa_controllers/params.hpp"
 #include "iiwa_controllers/tracking_core.hpp"
 
 namespace iiwa_controllers {
@@ -56,7 +57,7 @@ class ReferenceTrackingController : public controller_interface::ControllerInter
     std::vector<std::string> joints_;
     TrackingConfig tracking_config_;
     EncoderConfig encoder_config_;
-    int decimation_ = 10;
+    int decimation_ = params::reference_tracking_controller::measurement_decimation;
     std::optional<iiwa_control_law::RobotModel> model_;
     std::unique_ptr<TrackingCore> core_;
     std::unique_ptr<EncoderModel> encoder_;
@@ -72,7 +73,7 @@ class ReferenceTrackingController : public controller_interface::ControllerInter
     rclcpp::Publisher<Measurement>::SharedPtr measurement_pub_;
     // Publishes from the real-time loop without blocking it.
     std::unique_ptr<realtime_tools::RealtimePublisher<Measurement>> measurement_rt_;
-    MeasurementDecimator decimator_{10};
+    MeasurementDecimator decimator_{params::reference_tracking_controller::measurement_decimation};
     // Exact 1 ms timeline in simulation (parameter tick_clock).
     TickClock tick_clock_;
     bool use_tick_clock_ = false;

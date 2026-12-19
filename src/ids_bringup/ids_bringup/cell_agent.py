@@ -8,6 +8,9 @@ import threading
 import time
 
 from ids_bringup.cell import CELL_DIR, read_run, report_dir, ROLES, write_heartbeat, write_yaml
+from testbed_params import load
+
+PARAMS = load("ids_bringup", "cell_agent")
 
 ENCLAVES = {"stolen": "/attacker/implant", "forged": "/attacker/forged"}
 EXECUTABLES = {"mitm": "mitm", "rogue": "rogue", "spoof": "joint_states_spoof"}
@@ -96,7 +99,7 @@ class Agent:
         clock=time.time,
         sleep=time.sleep,
         log=print,
-        stop_timeout=10.0,
+        stop_timeout=PARAMS.stop_timeout_s,
         base_env=os.environ,
     ):
         if role not in ROLES:
@@ -175,11 +178,11 @@ class Agent:
         deadline = self._clock() + self._stop_timeout
         for sig in (signal.SIGTERM, signal.SIGKILL):
             while any(proc.poll() is None for _, proc in self.procs) and self._clock() < deadline:
-                self._sleep(0.1)
+                self._sleep(PARAMS.poll_s)
             for _, proc in self.procs:
                 if proc.poll() is None:
                     self._signal(proc, sig)
-            deadline = self._clock() + 2.0
+            deadline = self._clock() + PARAMS.stop_grace_s
         for p, proc in self.procs:
             self._log(
                 f"[{self.role}] run {self.current}: {p.name} stopped " f"(exit {proc.poll()})"
@@ -201,7 +204,7 @@ class Agent:
                 self._log(f"[{self.role}] run {self.current}: {p.name} exited with {code}")
         write_heartbeat(self.cell_dir, self.role, self.current, os.getpid(), self._clock())
 
-    def run(self, stop, period=0.5):
+    def run(self, stop, period=PARAMS.period_s):
         self._log(f"[{self.role}] agent watching {self.cell_dir}/run.yaml")
         try:
             while not stop.is_set():

@@ -5,8 +5,15 @@ import numpy as np
 import yaml
 
 from ot_bridge.soft_plc import build_program, PlcCore, run_server
+from testbed_params import load
 
-HOME = [0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0]
+PARAMS = load("ot_bridge", "soft_plc_node")
+CELL = load("common", "cell")
+MODBUS = load("common", "modbus")
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
+
+HOME = list(ROBOT.home_rad)
 
 
 def load_stations(path):
@@ -19,7 +26,7 @@ def load_stations(path):
     }
     places = data.get("places")
     places = tuple(tuple(p) for p in places) if places else None
-    return start, stations, places, float(data.get("payload_mass", 5.0))
+    return start, stations, places, float(data.get("payload_mass", PAYLOAD.mass_kg))
 
 
 def main(argv=None):
@@ -29,9 +36,9 @@ def main(argv=None):
     )
     parser.add_argument("--teach", required=True, help="teach-point YAML from plc/teach_points.py")
     parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=502)
-    parser.add_argument("--cycles", type=int, default=0)
-    parser.add_argument("--scan-period", type=float, default=0.01)
+    parser.add_argument("--port", type=int, default=MODBUS.port)
+    parser.add_argument("--cycles", type=int, default=PARAMS.cycles)
+    parser.add_argument("--scan-period", type=float, default=CELL.scan_period_s)
     args = parser.parse_args(argv)
     start, stations, places, mass = load_stations(args.teach)
     program = build_program(start, stations, payload_mass=mass, places=places)

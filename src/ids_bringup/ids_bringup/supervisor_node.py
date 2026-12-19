@@ -7,23 +7,28 @@ import yaml
 
 from ids_bringup.monitor import EFFORT_LIMITS, RunMonitor
 from ids_interfaces.msg import IdsStatus, JointMeasurement, JointReference
+from testbed_params import load
+
+PARAMS = load("ids_bringup", "supervisor_node")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
 
 
 def stamp_of(msg):
-    return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+    return msg.header.stamp.sec + msg.header.stamp.nanosec * UNITS.ns_to_s
 
 
 class RunSupervisor(Node):
 
     def __init__(self):
         super().__init__("run_supervisor")
-        self.declare_parameter("duration", 60.0)
+        self.declare_parameter("duration", PARAMS.duration_s)
         self.declare_parameter("summary_file", "")
-        self.declare_parameter("start_timeout", 300.0)
-        self.declare_parameter("progress_period", 30.0)
+        self.declare_parameter("start_timeout", PARAMS.start_timeout_s)
+        self.declare_parameter("progress_period", PARAMS.progress_period_s)
         self.declare_parameter("namespaces", ["ids", "ids_thesis"])
         self.declare_parameter("effort_limits", list(EFFORT_LIMITS))
-        self.declare_parameter("saturation_warning", 0.01)
+        self.declare_parameter("saturation_warning", PARAMS.saturation_warning)
         namespaces = list(self.get_parameter("namespaces").value)
         self.monitor = RunMonitor(
             self.get_parameter("duration").value,
@@ -37,17 +42,22 @@ class RunSupervisor(Node):
         self._period = self.get_parameter("progress_period").value
         self._next_progress = self._period
         self._started = time.monotonic()
-        self.create_subscription(JointReference, "/plc/reference", self._on_reference, 100)
+        self.create_subscription(
+            JointReference, "/plc/reference", self._on_reference, ROS.stream_qos_depth
+        )
         self.declare_parameter("measurement_topic", "/robot/measurement")
         self.create_subscription(
             JointMeasurement,
             self.get_parameter("measurement_topic").value,
             self._on_measurement,
-            100,
+            ROS.stream_qos_depth,
         )
         for ns in namespaces:
             self.create_subscription(
-                IdsStatus, f"/{ns}/status", lambda msg, ns=ns: self._on_status(ns, msg), 100
+                IdsStatus,
+                f"/{ns}/status",
+                lambda msg, ns=ns: self._on_status(ns, msg),
+                ROS.stream_qos_depth,
             )
         self.get_logger().info(
             f"run lasts {self.monitor.duration:.0f} s after the first " "reference"
@@ -93,7 +103,7 @@ def main(args=None):
     node = RunSupervisor()
     try:
         while rclpy.ok() and node.status is None:
-            rclpy.spin_once(node, timeout_sec=0.1)
+            rclpy.spin_once(node, timeout_sec=PARAMS.spin_timeout_s)
             node.check_timeout()
     except (KeyboardInterrupt, ExternalShutdownException):
         pass

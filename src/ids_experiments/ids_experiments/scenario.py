@@ -4,9 +4,13 @@ import math
 import yaml
 
 from ids_attacks.library import make_attack
+from testbed_params import load
+
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
 
 FRICTION_PROFILES = ("none", "nominal", "wear", "thesis")
-PLANNER_DEFAULTS = {"cycles": 0, "payload_mass": 5.0}
+PLANNER_DEFAULTS = {"cycles": 0, "payload_mass": PAYLOAD.mass_kg}
 SCENARIO_KEYS = {
     "name",
     "seed",
@@ -66,7 +70,10 @@ def _joints(a, i):
     if (
         not isinstance(joints, list)
         or not joints
-        or any(isinstance(j, bool) or not isinstance(j, int) or not 1 <= j <= 7 for j in joints)
+        or any(
+            isinstance(j, bool) or not isinstance(j, int) or not 1 <= j <= ROBOT.dof
+            for j in joints
+        )
     ):
         raise ValueError(f"attack {i}: joint(s) must be integers from 1 to 7")
     return tuple(j - 1 for j in joints)

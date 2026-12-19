@@ -15,6 +15,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from ids_experiments.trajectory import quintic
+from testbed_params import load
+
+NUMERICS = load("common", "numerics")
 
 
 @dataclass(frozen=True)
@@ -109,11 +112,11 @@ class Sequencer:
                 position, velocity, acceleration = quintic(
                     self._from, step.target, step.duration, elapsed
                 )
-                done = elapsed >= step.duration - 1e-9
+                done = elapsed >= step.duration - NUMERICS.eps
                 if done:
                     self._hold = np.asarray(step.target, dtype=float).copy()
             elif isinstance(step, Dwell):
-                done = elapsed >= step.duration - 1e-9
+                done = elapsed >= step.duration - NUMERICS.eps
             if done:
                 self._advance()
         return ScanOutput(

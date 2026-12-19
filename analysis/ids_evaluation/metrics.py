@@ -17,6 +17,10 @@ import math
 import numpy as np
 
 from ids_evaluation import layout
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "metrics")
+UNITS = load("common", "units")
 
 
 @dataclass(frozen=True)
@@ -101,7 +105,7 @@ def episodes(t, alarm, primary):
     edges = np.diff(np.r_[0, a.astype(int), 0])
     starts = np.nonzero(edges == 1)[0]
     ends = np.nonzero(edges == -1)[0] - 1
-    step = float(np.median(np.diff(t))) if len(t) > 1 else 0.01
+    step = float(np.median(np.diff(t))) if len(t) > 1 else PARAMS.window_period_s
     return [
         Episode(float(t[s]), float(t[e]) + step, int(primary[s])) for s, e in zip(starts, ends)
     ]
@@ -120,7 +124,16 @@ def _overlap(a, b, windows):
 
 # Score one detector on one run. Only armed windows count; detection starts warmup seconds
 # after arming, as in the live IDS.
-def evaluate_instance(name, t, status, events, warmup=3.99, grace=1.0, tail=30.0, horizon=None):
+def evaluate_instance(
+    name,
+    t,
+    status,
+    events,
+    warmup=PARAMS.warmup_s,
+    grace=PARAMS.grace_s,
+    tail=PARAMS.tail_s,
+    horizon=None,
+):
     t = np.asarray(t, dtype=float)
     status = layout.pad_status(status)
     armed = status[:, layout.MODE] == layout.ARMED
@@ -164,7 +177,7 @@ def evaluate_instance(name, t, status, events, warmup=3.99, grace=1.0, tail=30.0
     ]
     observed = max(0.0, end - result.detection_start)
     observed -= _overlap(result.detection_start, end, excluded)
-    result.observed_hours = observed / 3600.0
+    result.observed_hours = observed / UNITS.s_per_h
     return result
 
 

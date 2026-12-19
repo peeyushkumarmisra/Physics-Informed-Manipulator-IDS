@@ -8,8 +8,11 @@ import time
 import yaml
 
 from ids_bringup.cell import COVERED_MEASUREMENT, wiring
+from testbed_params import load
 
-PAYLOAD_POSE = (-0.5, 0.0, 0.05)
+PARAMS = load("ids_bringup", "runs")
+
+PAYLOAD_POSE = PARAMS.payload_pose
 COVERED_MEASUREMENT_TOPIC = COVERED_MEASUREMENT
 RUN_ID = re.compile(r"^\d{8}-\d{6}_(.+)_s(\d+)$")
 GZ_SIM = re.compile(r"(^|[\s/])gz sim(\s|$)")
@@ -133,15 +136,21 @@ def _signal(kill, pids, sig):
             pass
 
 
-def stop_gazebo(timeout=5.0, settle=2.0, find=gazebo_processes, kill=os.kill, sleep=time.sleep):
+def stop_gazebo(
+    timeout=PARAMS.gazebo_stop_timeout_s,
+    settle=PARAMS.gazebo_settle_s,
+    find=gazebo_processes,
+    kill=os.kill,
+    sleep=time.sleep,
+):
     pids = find()
     if not pids:
         return []
     _signal(kill, pids, signal.SIGTERM)
     waited = 0.0
     while find() and waited < timeout:
-        sleep(0.2)
-        waited += 0.2
+        sleep(PARAMS.gazebo_poll_s)
+        waited += PARAMS.gazebo_poll_s
     _signal(kill, find(), signal.SIGKILL)
     sleep(settle)
     return pids

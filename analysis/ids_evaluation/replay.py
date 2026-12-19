@@ -15,6 +15,9 @@ import numpy as np
 import yaml
 
 from ids_evaluation import layout
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "replay")
 
 
 # IDS_REPLAY environment variable, then the installed ids_ros package, then PATH.
@@ -54,8 +57,8 @@ def run_replay(
     workdir=None,
     calibration=None,
     calibrate=None,
-    duration=120.0,
-    warmup=2.0,
+    duration=PARAMS.replay_duration_s,
+    warmup=PARAMS.training_warmup_s,
     overrides=(),
     binary=None,
 ):

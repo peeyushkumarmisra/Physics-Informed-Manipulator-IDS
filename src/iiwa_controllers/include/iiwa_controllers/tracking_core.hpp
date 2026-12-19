@@ -14,6 +14,7 @@
 
 #include "iiwa_control_law/control_law.hpp"
 #include "iiwa_control_law/robot_model.hpp"
+#include "iiwa_controllers/params.hpp"
 
 namespace iiwa_controllers {
 
@@ -23,14 +24,14 @@ using iiwa_control_law::Vec7;
 struct TrackingConfig {
     iiwa_control_law::Gains gains = iiwa_control_law::Gains::iiwaDefault();
     iiwa_control_law::Payload nominal_payload = iiwa_control_law::defaultPayload();
-    double reference_hold = 0.05;
+    double reference_hold = params::tracking_core::reference_hold_s;
     // No new reference for 0.5 s: stop and hold (starved).
-    double reference_timeout = 0.5;
+    double reference_timeout = params::tracking_core::reference_timeout_s;
     // Blend from the hold position back onto the reference over 0.5 s.
-    double resume_time = 0.5;
-    double nominal_period = 0.001;
+    double resume_time = params::tracking_core::resume_time_s;
+    double nominal_period = params::tracking_core::nominal_period_s;
     // A period over 2.5 ms counts as a missed deadline.
-    double overrun_factor = 2.5;
+    double overrun_factor = params::tracking_core::overrun_factor;
     // Safety reaction to the IDS. Off in the v1.2 runs (the halt chain is tested in
     // unit tests and planned for simulation in v1.6).
     bool halt_on_alarm = false;
@@ -85,7 +86,7 @@ class MeasurementDecimator {
 // the IDS can replay tick for tick (B19).
 class TickClock {
   public:
-    explicit TickClock(std::int64_t period_ns = 1000000)
+    explicit TickClock(std::int64_t period_ns = params::tracking_core::tick_period_ns)
         : period_ns_(period_ns > 0 ? period_ns : 1) {}
 
     void reset() { started_ = false; }

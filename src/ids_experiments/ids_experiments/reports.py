@@ -2,6 +2,9 @@ import os
 import time
 
 import yaml
+from testbed_params import load
+
+PARAMS = load("ids_experiments", "reports")
 
 
 def security_context(env=os.environ):
@@ -16,7 +19,9 @@ def security_context(env=os.environ):
 
 class NodeReport:
 
-    def __init__(self, path, role, info=None, period=1.0, clock=time.monotonic, env=os.environ):
+    def __init__(
+        self, path, role, info=None, period=PARAMS.period_s, clock=time.monotonic, env=os.environ
+    ):
         self.path = path
         self.role = role
         self.info = dict(info or {})

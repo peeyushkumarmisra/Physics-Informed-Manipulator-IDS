@@ -8,6 +8,9 @@
 cmake_minimum_required(VERSION 3.16)
 project(ids_ros VERSION 1.4.0 LANGUAGES CXX)
 
+# Numbers come from the repository's params.yaml through a generated header.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../testbed_params/cmake/testbed_params.cmake)
+
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 20)
 endif()
@@ -33,6 +36,8 @@ set_target_properties(ids_ros_parameters PROPERTIES POSITION_INDEPENDENT_CODE ON
 target_include_directories(ids_ros_parameters PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ids_ros_parameters PUBLIC ids_core::ids_core)
 target_link_libraries(ids_ros_parameters PRIVATE yaml-cpp::yaml-cpp)
+# numbers from params.yaml, as the generated header ids_ros/params.hpp
+testbed_params_header(ids_ros_parameters)
 
 # ids_replay (v1.4): offline replay command. It needs no ROS, so it is built in every
 # environment.

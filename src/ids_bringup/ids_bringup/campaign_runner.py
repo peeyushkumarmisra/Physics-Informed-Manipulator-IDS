@@ -6,6 +6,9 @@ import time
 from ids_bringup.campaign import load_campaign, plan
 from ids_bringup.cell import CELL_DIR, close_run
 from ids_bringup.runs import completed_run, stop_gazebo
+from testbed_params import load
+
+PARAMS = load("ids_bringup", "campaign_runner")
 
 
 def launch_command(name, seed, output_dir, gui=False, halt_on_alarm=False, cell_dir=CELL_DIR):
@@ -41,7 +44,9 @@ def parse_args(argv=None):
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     parser.add_argument("--gui", action="store_true")
     parser.add_argument("--halt-on-alarm", action="store_true")
-    parser.add_argument("--pause", type=float, default=5.0, help="seconds to wait between runs")
+    parser.add_argument(
+        "--pause", type=float, default=PARAMS.pause_s, help="seconds to wait between runs"
+    )
     parser.add_argument(
         "--cell-dir", default=CELL_DIR, help="run-control folder shared with the cell agents"
     )

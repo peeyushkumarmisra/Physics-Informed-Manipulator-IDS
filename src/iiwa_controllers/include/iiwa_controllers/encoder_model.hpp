@@ -15,13 +15,14 @@
 #include <random>
 
 #include "iiwa_control_law/types.hpp"
+#include "iiwa_controllers/params.hpp"
 
 namespace iiwa_controllers {
 
 // Resolution, velocity noise and seed.
 struct EncoderConfig {
-    int position_bits = 20;
-    double velocity_noise = 1e-3;
+    int position_bits = params::encoder_model::position_bits;
+    double velocity_noise = params::encoder_model::velocity_noise_rad_s;
     std::uint64_t seed = 1;
 };
 

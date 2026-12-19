@@ -4,10 +4,14 @@ import math
 import numpy as np
 
 from ids_evaluation import layout
+from testbed_params import load
 
-T, HALTED = 0, 2
-Q = slice(3, 10)
-V = slice(10, 17)
+PARAMS = load("ids_evaluation", "halt")
+NUMERICS = load("common", "numerics")
+
+T, HALTED = PARAMS.time_halted_columns
+Q = slice(PARAMS.position_columns, PARAMS.position_columns_end)
+V = slice(PARAMS.velocity_columns, PARAMS.velocity_columns_end)
 FIELDS = (
     "run",
     "requested",
@@ -39,11 +43,11 @@ def first_alarm_message(export, after):
     if not len(rows) or math.isnan(after):
         return math.nan
     t = rows[:, 0] - float(export["start"])
-    idx = np.nonzero((rows[:, 1] > 0.5) & (t >= after - 0.5))[0]
+    idx = np.nonzero((rows[:, 1] > 0.5) & (t >= after - PARAMS.alarm_lookback_s))[0]
     return float(t[idx[0]]) if len(idx) else math.nan
 
 
-def halt_summary(export, settle=0.5):
+def halt_summary(export, settle=PARAMS.settle_s):
     m = np.asarray(export["measurement"], dtype=float)
     try:
         requested = bool(json.loads(str(export.get("scenario", "{}"))).get("halt_on_alarm"))
@@ -74,7 +78,7 @@ def halt_summary(export, settle=0.5):
         "hold_drift": math.nan,
     }
     if math.isfinite(alarm):
-        candidates = candidates[t[candidates] >= alarm - 1e-9]
+        candidates = candidates[t[candidates] >= alarm - NUMERICS.eps]
     if not len(candidates):
         return row
     k = int(candidates[0])

@@ -3,12 +3,17 @@ import os
 import time
 
 import yaml
+from testbed_params import load
+
+PARAMS = load("ids_bringup", "cell")
+DDS = load("common", "dds")
+PAYLOAD = load("common", "payload")
 
 CELL_DIR = "/ws/data/cell"
 RUN_FILE = "run.yaml"
 ROLES = ("plc", "attacker")
-MONITOR_DOMAIN = 20
-HEARTBEAT_AGE = 5.0
+MONITOR_DOMAIN = DDS.monitor_domain
+HEARTBEAT_AGE = PARAMS.heartbeat_age_s
 PLC_REFERENCE = "/plc/reference"
 ROBOT_REFERENCE = "/robot/reference"
 COVERED_MEASUREMENT = "/robot/measurement_raw"
@@ -54,7 +59,7 @@ def roles_for(scenario, mirror_domain=MONITOR_DOMAIN):
     return {
         "plc": {
             "cycles": int(planner.get("cycles", 0)),
-            "payload_mass": float(planner.get("payload_mass", 5.0)),
+            "payload_mass": float(planner.get("payload_mass", PAYLOAD.mass_kg)),
             "mirror_domain": int(mirror_domain),
         },
         "attacker": attacker_of(scenario),

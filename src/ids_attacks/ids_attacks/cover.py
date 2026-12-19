@@ -14,16 +14,20 @@
 from collections import OrderedDict
 
 import numpy as np
+from testbed_params import load
+
+PARAMS = load("ids_attacks", "cover")
+ROBOT = load("common", "robot")
 
 # Gains of the robot's reference-tracking controller (iiwa_sim/config/controllers.yaml); the
 # attacker is assumed to know them.
-IIWA_KP = (800.0, 800.0, 600.0, 600.0, 250.0, 150.0, 50.0)
-IIWA_KD = (64.6, 81.6, 32.4, 32.0, 6.4, 3.8, 1.4)
+IIWA_KP = ROBOT.kp
+IIWA_KD = ROBOT.kd
 
 
 class TorqueCover:
 
-    def __init__(self, kp=IIWA_KP, kd=IIWA_KD, hold=0.05, history=1024):
+    def __init__(self, kp=IIWA_KP, kd=IIWA_KD, hold=PARAMS.hold_s, history=PARAMS.history):
         self._kp = np.array(kp, dtype=float)
         self._kd = np.array(kd, dtype=float)
         self._hold = float(hold)

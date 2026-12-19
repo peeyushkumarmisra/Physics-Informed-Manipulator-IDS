@@ -14,10 +14,11 @@
 #include <sstream>
 #include <vector>
 
+#include "ids_core/params.hpp"
 #include "synthetic_cell.hpp"
 
 int main(int argc, char** argv) {
-    const int samples = argc > 1 ? std::atoi(argv[1]) : 5000;
+    const int samples = argc > 1 ? std::atoi(argv[1]) : ids_core::params::bench_ids_step::samples;
     std::ifstream f(ids_core::test::urdfPath());
     std::stringstream ss;
     ss << f.rdbuf();
@@ -25,10 +26,11 @@ int main(int argc, char** argv) {
     ids_core::IdsPipeline ids(cfg, ss.str());
     ids_core::Calibration cal;
     cal.fingerprint = ids.fingerprint();
-    cal.physics_std = ids_core::Vec7::Constant(0.3);
+    cal.physics_std = ids_core::Vec7::Constant(ids_core::params::bench_ids_step::physics_std);
     ids.arm(cal);
     ids_core::test::SyntheticCell cell;
-    for (int k = 0; k < 200; ++k) ids.process(cell.step(ids));
+    for (int k = 0; k < ids_core::params::bench_ids_step::warmup_steps; ++k)
+        ids.process(cell.step(ids));
     std::vector<double> us;
     us.reserve(static_cast<std::size_t>(samples));
     for (int k = 0; k < samples; ++k) {
@@ -43,6 +45,8 @@ int main(int argc, char** argv) {
         return us[static_cast<std::size_t>(q * static_cast<double>(us.size() - 1))];
     };
     std::printf("ids_process_us samples=%d median=%.1f p90=%.1f p99=%.1f max=%.1f\n", samples,
-                pick(0.5), pick(0.9), pick(0.99), us.back());
+                pick(ids_core::params::bench_ids_step::percentiles[0]),
+                pick(ids_core::params::bench_ids_step::percentiles[1]),
+                pick(ids_core::params::bench_ids_step::percentiles[2]), us.back());
     return 0;
 }

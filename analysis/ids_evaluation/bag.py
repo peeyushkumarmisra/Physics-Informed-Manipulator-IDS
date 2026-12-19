@@ -6,6 +6,10 @@ import numpy as np
 import yaml
 
 from ids_evaluation import layout, security
+from testbed_params import load
+
+PARAMS = load("ids_evaluation", "bag")
+UNITS = load("common", "units")
 
 TOPICS = (
     "/robot/measurement",
@@ -27,7 +31,7 @@ CALIBRATION_FILES = (("v2", "ids_v2.yaml"), ("thesis", "ids_thesis.yaml"))
 
 
 def _stamp(msg):
-    return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+    return msg.header.stamp.sec + msg.header.stamp.nanosec * UNITS.ns_to_s
 
 
 def _yaml(path):
@@ -78,7 +82,7 @@ def read_bag(bag_dir, end=math.inf):
     last_truth = None
     while reader.has_next():
         topic, data, received = reader.read_next()
-        rt = received * 1e-9
+        rt = received * UNITS.ns_to_s
         if topic in ("/gripper/attach", "/gripper/detach"):
             if rt <= end:
                 rows["gripper"].append([rt, 1.0 if topic.endswith("attach") else 0.0])
@@ -97,8 +101,8 @@ def read_bag(bag_dir, end=math.inf):
         if topic == "/sim/friction_truth":
             values = list(msg.data)
             ft = _stamp(msg) if hasattr(msg, "header") and msg.header.stamp.sec else rt
-            if ft <= end and len(values) >= 14:
-                rows["friction_truth"].append([ft, *values[:14]])
+            if ft <= end and len(values) >= PARAMS.friction_truth_values:
+                rows["friction_truth"].append([ft, *values[: PARAMS.friction_truth_values]])
             continue
         t = _stamp(msg)
         if t > end:
@@ -163,10 +167,10 @@ def read_bag(bag_dir, end=math.inf):
         "measurement": layout.MEASUREMENT_COLUMNS,
         "measurement_raw": layout.MEASUREMENT_COLUMNS,
         "reference": layout.REFERENCE_COLUMNS,
-        "gripper": 2,
+        "gripper": PARAMS.gripper_columns,
         "attack": layout.ATTACK_COLUMNS,
         "friction_truth": layout.FRICTION_TRUTH_COLUMNS,
-        "alarm_topic": 2,
+        "alarm_topic": PARAMS.alarm_topic_columns,
     }
     out = {k: np.array(v, dtype=float).reshape(-1, widths[k]) for k, v in rows.items()}
     out["foreign"] = np.array(
@@ -246,13 +250,13 @@ def normalise(export):
     for key, width in (
         ("friction_truth", layout.FRICTION_TRUTH_COLUMNS),
         ("measurement_raw", layout.MEASUREMENT_COLUMNS),
-        ("gripper", 2),
-        ("alarm_topic", 2),
+        ("gripper", PARAMS.gripper_columns),
+        ("alarm_topic", PARAMS.alarm_topic_columns),
     ):
         out.setdefault(key, np.zeros((0, width)))
     out.setdefault("foreign", np.full(len(FOREIGN_TOPICS), np.nan))
     out.setdefault("security", np.array("{}"))
-    out.setdefault("limits", np.full(4, np.nan))
+    out.setdefault("limits", np.full(PARAMS.limit_count, np.nan))
     out.setdefault("summary", np.array("{}"))
     out.setdefault("scenario", np.array("{}"))
     out.setdefault("run", np.array("run"))

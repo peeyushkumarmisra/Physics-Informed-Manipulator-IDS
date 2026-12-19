@@ -9,8 +9,13 @@
 # =============================================================================
 
 import numpy as np
+from testbed_params import load
 
-DOF = 7
+PARAMS = load("ids_evaluation", "layout")
+REPLAY_LAYOUT = load("common", "replay_layout")
+ROBOT = load("common", "robot")
+
+DOF = ROBOT.dof
 KINDS = (
     "step",
     "ramp",
@@ -28,31 +33,37 @@ INSTANCES = {"v2": "/ids/status", "thesis": "/ids_thesis/status"}
 
 # Status row: mode, alarm, latched, primary joint, alarm mask, NIS, then 7 values each of
 #             disturbance, fast, slow and command statistics, friction estimate, and the limit.
-MODE, ALARM, LATCHED, PRIMARY, MASK, NIS = 0, 1, 2, 3, 4, 5
-DISTURBANCE = slice(6, 13)
-FAST = slice(13, 20)
-SLOW = slice(20, 27)
-COMMAND = slice(27, 34)
-FRICTION = slice(34, 41)
-LIMIT = 41
-STATUS_COLUMNS = 42
-ARMED = 2
+MODE, ALARM, LATCHED, PRIMARY, MASK, NIS = PARAMS.status_scalar_columns
+DISTURBANCE = slice(PARAMS.disturbance_columns, PARAMS.disturbance_columns_end)
+FAST = slice(PARAMS.fast_columns, PARAMS.fast_columns_end)
+SLOW = slice(PARAMS.slow_columns, PARAMS.slow_columns_end)
+COMMAND = slice(PARAMS.command_columns, PARAMS.command_columns_end)
+FRICTION = slice(PARAMS.friction_columns, PARAMS.friction_columns_end)
+LIMIT = PARAMS.limit_column
+STATUS_COLUMNS = PARAMS.status_columns
+ARMED = PARAMS.mode_armed
 
-REFERENCE_COLUMNS = 25
-MEASUREMENT_COLUMNS = 24
+REFERENCE_COLUMNS = REPLAY_LAYOUT.reference_columns
+MEASUREMENT_COLUMNS = REPLAY_LAYOUT.measurement_columns
 # Attack truth row: t, active, event id, joint bit mask, magnitude, kind index.
-ATTACK_COLUMNS = 6
-FRICTION_TRUTH_COLUMNS = 15
+ATTACK_COLUMNS = PARAMS.attack_columns
+FRICTION_TRUTH_COLUMNS = PARAMS.friction_truth_columns
 
-R_T, R_MODE, R_VALID, R_ALARM, R_LATCHED, R_PRIMARY, R_ONSET, R_NIS = range(8)
-R_DISTURBANCE = slice(8, 15)
-R_FAST = slice(15, 22)
-R_SLOW = slice(22, 29)
-R_COMMAND = slice(29, 36)
-R_FRICTION = slice(36, 43)
-R_PHYSICS_ALARM = slice(43, 50)
-R_COMMAND_ERROR = slice(50, 57)
-REPLAY_COLUMNS = 57
+R_T, R_MODE, R_VALID, R_ALARM, R_LATCHED, R_PRIMARY, R_ONSET, R_NIS = range(
+    PARAMS.replay_scalar_columns
+)
+R_DISTURBANCE = slice(PARAMS.replay_disturbance_columns, PARAMS.replay_disturbance_columns_end)
+R_FAST = slice(PARAMS.replay_fast_columns, PARAMS.replay_fast_columns_end)
+R_SLOW = slice(PARAMS.replay_slow_columns, PARAMS.replay_slow_columns_end)
+R_COMMAND = slice(PARAMS.replay_command_columns, PARAMS.replay_command_columns_end)
+R_FRICTION = slice(PARAMS.replay_friction_columns, PARAMS.replay_friction_columns_end)
+R_PHYSICS_ALARM = slice(
+    PARAMS.replay_physics_alarm_columns, PARAMS.replay_physics_alarm_columns_end
+)
+R_COMMAND_ERROR = slice(
+    PARAMS.replay_command_error_columns, PARAMS.replay_command_error_columns_end
+)
+REPLAY_COLUMNS = REPLAY_LAYOUT.replay_columns
 
 
 def mask_bits(flags):

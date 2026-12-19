@@ -2,6 +2,10 @@ import math
 import struct
 
 import numpy as np
+from testbed_params import load
+
+PARAMS = load("ids_security", "latency")
+UNITS = load("common", "units")
 
 HEADER = struct.Struct("<QQ")
 
@@ -16,19 +20,19 @@ def unpack(data):
 
 
 def summarise(rtt_ns, sent, cpu_seconds=math.nan, wall_seconds=math.nan):
-    rtt = np.asarray(rtt_ns, dtype=float) * 1e-6
+    rtt = np.asarray(rtt_ns, dtype=float) * UNITS.ns_to_ms
     out = {
         "sent": int(sent),
         "received": int(rtt.size),
         "lost": int(max(0, sent - rtt.size)),
         "cpu_percent": (
-            100.0 * cpu_seconds / wall_seconds
+            UNITS.percent * cpu_seconds / wall_seconds
             if wall_seconds and math.isfinite(wall_seconds) and wall_seconds > 0
             else math.nan
         ),
     }
     if rtt.size:
-        q = np.percentile(rtt, [50.0, 95.0, 99.0])
+        q = np.percentile(rtt, list(PARAMS.rtt_percentiles))
         out.update(
             {
                 "rtt_median_ms": float(q[0]),

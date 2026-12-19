@@ -4,6 +4,10 @@ import os
 import re
 
 import yaml
+from testbed_params import load
+
+PARAMS = load("ids_security", "policy")
+DDS = load("common", "dds")
 
 ACTIONS = ("publish", "subscribe")
 STORES = ("keystore", "loot")
@@ -107,7 +111,7 @@ def parse_policy(data):
     _keys(authority, AUTHORITY_KEYS, "authority")
     common_name = authority.get("common_name", "thesis-cell-ca")
     forged = authority.get("forged_common_name", "rogue-ca")
-    days = authority.get("validity_days", 3650)
+    days = authority.get("validity_days", PARAMS.validity_days)
     if isinstance(days, bool) or not isinstance(days, int) or days <= 0:
         raise ValueError("authority.validity_days must be a positive integer")
     if not common_name or not forged or common_name == forged:
@@ -119,7 +123,7 @@ def parse_policy(data):
         if (
             isinstance(domain_id, bool)
             or not isinstance(domain_id, int)
-            or not 0 <= domain_id <= 232
+            or not 0 <= domain_id <= DDS.max_domain_id
         ):
             raise ValueError(f"domain {name} must be an integer from 0 to 232")
     if len(set(domains.values())) != len(domains):

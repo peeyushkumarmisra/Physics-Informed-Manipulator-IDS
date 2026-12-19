@@ -4,6 +4,9 @@ import threading
 import rclpy
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
+from testbed_params import load
+
+PARAMS = load("ids_experiments", "shutdown")
 
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
@@ -45,7 +48,9 @@ def _spin(executor, node, stop, period, errors):
         stop.set()
 
 
-def spin_until_shutdown(*nodes, stop=None, period=0.1, executor_type=SingleThreadedExecutor):
+def spin_until_shutdown(
+    *nodes, stop=None, period=PARAMS.period_s, executor_type=SingleThreadedExecutor
+):
     stop = stop or StopFlag()
     executors = []
     for node in nodes:
@@ -64,10 +69,10 @@ def spin_until_shutdown(*nodes, stop=None, period=0.1, executor_type=SingleThrea
     finally:
         stop.set()
         for t in threads:
-            t.join(timeout=2.0)
+            t.join(timeout=PARAMS.join_timeout_s)
         for executor, node in zip(executors, nodes):
             executor.remove_node(node)
-            executor.shutdown(timeout_sec=1.0)
+            executor.shutdown(timeout_sec=PARAMS.executor_timeout_s)
             node.destroy_node()
         for node in nodes:
             rclpy.try_shutdown(context=node.context)

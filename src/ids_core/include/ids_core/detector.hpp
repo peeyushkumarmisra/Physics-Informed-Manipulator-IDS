@@ -11,6 +11,7 @@
 #include <Eigen/Core>
 
 #include "ids_core/config.hpp"
+#include "ids_core/params.hpp"
 #include "ids_core/types.hpp"
 
 namespace ids_core {
@@ -51,8 +52,8 @@ class Detector {
 
   private:
     DetectorConfig config_;
-    double limit_ = 4.0;
-    double slow_limit_ = 4.0;
+    double limit_ = params::detector::default_limit;
+    double slow_limit_ = params::detector::default_limit;
     ChannelBank physics_;
     ChannelBank slow_;
     ChannelBank command_;

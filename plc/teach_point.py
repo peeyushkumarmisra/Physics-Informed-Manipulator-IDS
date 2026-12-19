@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src", "ot_bridge"))
 sys.path.insert(0, os.path.join(HERE, "..", "src", "ids_experiments"))
 sys.path.insert(0, os.path.join(HERE, "..", "src", "ids_attacks"))
+sys.path.insert(0, os.path.join(HERE, "..", "src", "testbed_params"))
 
 from ids_experiments.sequencer import Command, Dwell, Move, SetContext  # noqa: E402
 from ot_bridge.modbus_map import (
@@ -20,8 +21,16 @@ from ot_bridge.modbus_map import (
     KIND_IDLE,
     KIND_MOVE,
 )
+from testbed_params import load
 
-ATTACH, DETACH, SEAT = 1, 2, 3
+PARAMS = load("plc", "teach_point")
+CELL = load("common", "cell")
+NUMERICS = load("common", "numerics")
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
+UNITS = load("common", "units")
+
+ATTACH, DETACH, SEAT = PARAMS.gripper_actions
 
 
 def counts(q):
@@ -44,10 +53,10 @@ def serialize_program(start, program):
             row.update(
                 kind=KIND_MOVE,
                 teach=teach_index(step.target),
-                duration_ms=int(round(step.duration * 1000.0)),
+                duration_ms=int(round(step.duration * UNITS.ms_per_s)),
             )
         elif isinstance(step, Dwell):
-            row.update(kind=KIND_DWELL, duration_ms=int(round(step.duration * 1000.0)))
+            row.update(kind=KIND_DWELL, duration_ms=int(round(step.duration * UNITS.ms_per_s)))
         elif isinstance(step, SetContext):
             row["context"] = int(step.context)
         elif isinstance(step, Command):
@@ -61,7 +70,7 @@ def serialize_program(start, program):
     return {"start": counts(start), "teach": teach, "steps": steps}
 
 
-def simulate(serialized, scan_period=0.01, passes=1):
+def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
     start = np.array([decode_angle(r) for r in serialized["start"]], dtype=float)
     teach = [np.array([decode_angle(r) for r in t], dtype=float) for t in serialized["teach"]]
     steps = serialized["steps"]
@@ -95,12 +104,12 @@ def simulate(serialized, scan_period=0.01, passes=1):
             kind = KIND_MOVE
             target = teach[step["teach"]]
             duration_ms = step["duration_ms"]
-            done = elapsed >= step["duration_ms"] / 1000.0 - 1e-9
+            done = elapsed >= step["duration_ms"] / UNITS.ms_per_s - NUMERICS.eps
             if done:
                 hold = target.copy()
         elif step["kind"] == KIND_DWELL:
             kind = KIND_DWELL
-            done = elapsed >= step["duration_ms"] / 1000.0 - 1e-9
+            done = elapsed >= step["duration_ms"] / UNITS.ms_per_s - NUMERICS.eps
         seq += 1
         stream.append(
             CellCommand(
@@ -308,17 +317,17 @@ def main(argv=None):
     parser.add_argument("--urdf", required=True)
     parser.add_argument("--out-st", default=os.path.join(HERE, "cell.st"))
     parser.add_argument("--out-yaml", default=os.path.join(HERE, "teach.yaml"))
-    parser.add_argument("--source", type=float, nargs=2, default=[-0.5, 0.0])
-    parser.add_argument("--destination", type=float, nargs=2, default=[0.0, 0.5])
-    parser.add_argument("--hover", type=float, default=0.25)
-    parser.add_argument("--grab", type=float, default=0.10)
-    parser.add_argument("--drop", type=float, default=0.11)
-    parser.add_argument("--payload-mass", type=float, default=5.0)
-    parser.add_argument("--travel-time", type=float, default=4.0)
-    parser.add_argument("--approach-time", type=float, default=2.0)
-    parser.add_argument("--dwell", type=float, default=0.5)
+    parser.add_argument("--source", type=float, nargs=2, default=list(CELL.source_xy))
+    parser.add_argument("--destination", type=float, nargs=2, default=list(CELL.destination_xy))
+    parser.add_argument("--hover", type=float, default=CELL.hover_height_m)
+    parser.add_argument("--grab", type=float, default=CELL.grab_height_m)
+    parser.add_argument("--drop", type=float, default=CELL.drop_height_m)
+    parser.add_argument("--payload-mass", type=float, default=PAYLOAD.mass_kg)
+    parser.add_argument("--travel-time", type=float, default=CELL.travel_time_s)
+    parser.add_argument("--approach-time", type=float, default=CELL.approach_time_s)
+    parser.add_argument("--dwell", type=float, default=CELL.dwell_s)
     args = parser.parse_args(argv)
-    start = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
+    start = np.array(ROBOT.home_rad)
     places = (tuple(args.destination), tuple(args.source))
     program, teach_yaml = build_from_urdf(
         args.urdf,

@@ -6,6 +6,10 @@ import threading
 
 from ot_bridge.modbus_io import read_command, read_status, TcpStore
 from ot_bridge.modbus_map import COIL_IDS_ALARM, COIL_RUN, COIL_SAFE_STOP
+from testbed_params import load
+
+PARAMS = load("ot_bridge", "hmi")
+MODBUS = load("common", "modbus")
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <title>Cell HMI</title><meta http-equiv="refresh" content="1">
@@ -103,9 +107,9 @@ def poll_loop(state, store, period, stop):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Read-only web HMI for the robot cell.")
     parser.add_argument("--plc-host", default="10.203.10.20")
-    parser.add_argument("--plc-port", type=int, default=502)
-    parser.add_argument("--listen-port", type=int, default=8081)
-    parser.add_argument("--period", type=float, default=0.5)
+    parser.add_argument("--plc-port", type=int, default=MODBUS.port)
+    parser.add_argument("--listen-port", type=int, default=PARAMS.listen_port)
+    parser.add_argument("--period", type=float, default=PARAMS.period_s)
     args = parser.parse_args(argv)
     state = CellState()
     store = TcpStore(args.plc_host, args.plc_port)

@@ -4,9 +4,12 @@ import signal
 import subprocess
 import sys
 import time
+from testbed_params import load
+
+PARAMS = load("ot_bridge", "range_control")
 
 
-def start_pcap(interface, out_path, snaplen=512):
+def start_pcap(interface, out_path, snaplen=PARAMS.snaplen_bytes):
     try:
         return subprocess.Popen(
             ["tcpdump", "-i", interface, "-s", str(snaplen), "-w", out_path, "tcp port 502"],
@@ -37,7 +40,7 @@ def stop(process):
         return
     os.killpg(process.pid, signal.SIGINT)
     try:
-        process.wait(timeout=10)
+        process.wait(timeout=PARAMS.stop_timeout_s)
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
 

@@ -13,6 +13,7 @@
 #include <stdexcept>
 
 #include "ids_core/types.hpp"
+#include "ids_ros/params.hpp"
 
 namespace ids_ros {
 
@@ -234,7 +235,7 @@ void validateConfig(const IdsConfig& c) {
     require(c.max_steps_per_window >= 1, "max_steps_per_window must be at least 1");
     require(c.context_guard >= 0.0, "context_guard must not be negative");
     require(c.model.controller_period > 0.0 &&
-                c.model.controller_period <= 1.0 / c.nominal_rate_hz + 1e-12,
+                c.model.controller_period <= 1.0 / c.nominal_rate_hz + testbed::numerics::eps_tiny,
             "model.controller_period must be positive and not longer than one IDS window");
     require(c.model.reference_hold >= 0.0, "model.reference_hold must not be negative");
     require(c.model.reference_latency >= 0.0, "model.reference_latency must not be negative");

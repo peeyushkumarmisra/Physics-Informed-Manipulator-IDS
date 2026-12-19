@@ -18,8 +18,12 @@ import os
 import numpy as np
 
 from ids_evaluation import bag, baselines, layout, metrics, replay
+from testbed_params import load
 
-WARMUP = 3.99
+PARAMS = load("ids_evaluation", "pipeline")
+NUMERICS = load("common", "numerics")
+
+WARMUP = PARAMS.warmup_s
 DEFAULT_CALIBRATION_DIR = "/ws/data/calibration"
 # Replay variants: parameter file and --set overrides.
 REPLAYS = {
@@ -141,7 +145,7 @@ def held_out(series, after):
     return Series(series.name, series.t, status, series.limit, series.slow_limit)
 
 
-def evaluate(export, series, grace=1.0, tail=30.0, after=None):
+def evaluate(export, series, grace=PARAMS.grace_s, tail=PARAMS.tail_s, after=None):
     events = metrics.events_from_truth(export["attack"], start_of(export))
     results = []
     for s in series:
@@ -160,7 +164,7 @@ def crop(export, end):
     return out
 
 
-def training_end(duration, warmup=2.0):
+def training_end(duration, warmup=PARAMS.training_warmup_s):
     return warmup + duration + 1.0
 
 
@@ -174,7 +178,7 @@ def armed_disturbance(export):
 def residual_baselines(train, tests, train_end, rules=baselines.DetectorRules()):
     t, d = armed_disturbance(train)
     keep = (t >= t[0] + WARMUP) & (t <= train_end) if len(t) else np.zeros(0, dtype=bool)
-    if keep.sum() < 100:
+    if keep.sum() < PARAMS.min_training_windows:
         raise ValueError("training run has fewer than 100 armed v2 windows")
     scale = baselines.Standardiser.fit(d[keep])
     statistics = {"static": baselines.static_statistic, "ewma": baselines.ewma_statistic}
@@ -204,8 +208,8 @@ def momentum_residual(observer, export):
 def momentum_baseline(urdf, train, tests, train_end, rules=baselines.DetectorRules()):
     observer = baselines.MomentumObserver(urdf)
     t, r = momentum_residual(observer, train)
-    keep = (t >= 2.0) & (t <= train_end)
-    if keep.sum() < 100:
+    keep = (t >= PARAMS.training_warmup_s) & (t <= train_end)
+    if keep.sum() < PARAMS.min_training_windows:
         raise ValueError("training run has fewer than 100 measurement samples")
     scale = baselines.Standardiser.fit(r[keep])
     limit = baselines.lowest_quiet_limit(np.abs(scale(r))[keep], rules)
@@ -221,7 +225,9 @@ def momentum_baseline(urdf, train, tests, train_end, rules=baselines.DetectorRul
 
 
 # Calibrate each variant on the training part, then arm it on every test run.
-def replay_baselines(urdf, train, tests, workdir, duration=120.0, variants=REPLAYS, binary=None):
+def replay_baselines(
+    urdf, train, tests, workdir, duration=PARAMS.replay_duration_s, variants=REPLAYS, binary=None
+):
     os.makedirs(workdir, exist_ok=True)
     cropped = crop(train, training_end(duration))
     out = {run_name(e): [] for e in tests}
@@ -252,7 +258,7 @@ def replay_baselines(urdf, train, tests, workdir, duration=120.0, variants=REPLA
 
 # How closely the replayed disturbance matches the live one, window by window: a check of the
 # replay itself.
-def replay_fidelity(live, replayed, tolerance=0.002, agree=1e-3):
+def replay_fidelity(live, replayed, tolerance=PARAMS.replay_tolerance, agree=PARAMS.replay_agree):
     a = live.status[:, layout.MODE] == layout.ARMED
     b = replayed.status[:, layout.MODE] == layout.ARMED
     ta, tb = live.t[a], replayed.t[b]
@@ -278,7 +284,7 @@ def replay_fidelity(live, replayed, tolerance=0.002, agree=1e-3):
         "live": int(a.sum()),
         "replay": int(b.sum()),
         "agree_fraction": float(close.mean()),
-        "relative_rms": (diff / np.maximum(rms, 1e-12)).tolist(),
+        "relative_rms": (diff / np.maximum(rms, NUMERICS.eps_tiny)).tolist(),
         "correlation": corr,
     }
 

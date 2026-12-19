@@ -15,15 +15,19 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from ids_evaluation import layout  # noqa: E402
+from testbed_params import load
 
-WARMUP = 3.99
+PARAMS = load("ids_evaluation", "plots")
+ROBOT = load("common", "robot")
+
+WARMUP = PARAMS.warmup_s
 # Configured wear schedule (iiwa_sim friction.yaml), used as truth only when a run has no
 # /sim/friction_truth.
 WEAR = {
-    "delay": 30.0,
-    "initial": np.array([4.0, 4.0, 2.0, 2.0, 0.4, 0.2, 0.1]),
-    "rate": np.array([0.004, 0.004, 0.002, 0.002, 0.0004, 0.0002, 0.0001]),
-    "max": np.array([8.0, 8.0, 4.0, 4.0, 0.8, 0.4, 0.2]),
+    "delay": PARAMS.friction_delay_s,
+    "initial": np.array(PARAMS.friction_initial),
+    "rate": np.array(PARAMS.friction_rate),
+    "max": np.array(PARAMS.friction_max),
 }
 
 SURFACE = "#fcfcfb"
@@ -45,15 +49,15 @@ plt.rcParams.update(
         "ytick.color": INK2,
         "axes.grid": True,
         "grid.color": GRID,
-        "grid.linewidth": 0.6,
+        "grid.linewidth": PARAMS.grid_linewidth,
         "axes.spines.top": False,
         "axes.spines.right": False,
-        "font.size": 9,
-        "axes.titlesize": 10,
+        "font.size": PARAMS.font_size,
+        "axes.titlesize": PARAMS.title_size,
         "axes.titleweight": "bold",
         "axes.titlecolor": INK,
         "legend.frameon": False,
-        "lines.linewidth": 1.4,
+        "lines.linewidth": PARAMS.line_width,
     }
 )
 
@@ -91,7 +95,7 @@ def intervals(t, flag):
         return []
     edges = np.diff(np.r_[0, f.astype(int), 0])
     starts, ends = np.nonzero(edges == 1)[0], np.nonzero(edges == -1)[0] - 1
-    step = float(np.median(np.diff(t))) if len(t) > 1 else 0.01
+    step = float(np.median(np.diff(t))) if len(t) > 1 else PARAMS.window_period_s
     return [(t[a], t[b] + step) for a, b in zip(starts, ends)]
 
 
@@ -108,11 +112,19 @@ def _decorate(ax, events, x, alarm, on, xlim):
                 va="top",
                 ha="left",
                 color=INK2,
-                fontsize=8,
+                fontsize=PARAMS.small_font_size,
             )
     spans = intervals(x, alarm)
     for a, b in spans:
-        ax.axvspan(a, max(b, a + 0.15), ymin=0.0, ymax=0.035, color=CRITICAL, lw=0, zorder=3)
+        ax.axvspan(
+            a,
+            max(b, a + PARAMS.alarm_strip_min_s),
+            ymin=0.0,
+            ymax=PARAMS.alarm_strip_height,
+            color=CRITICAL,
+            lw=0,
+            zorder=PARAMS.alarm_strip_zorder,
+        )
     note = (
         f"alarm ({len(spans)} onset{'s' if len(spans) != 1 else ''}, red ticks at the base)"
         if spans
@@ -126,39 +138,53 @@ def _decorate(ax, events, x, alarm, on, xlim):
         va="bottom",
         ha="right",
         color=CRITICAL if spans else INK2,
-        fontsize=8,
+        fontsize=PARAMS.small_font_size,
     )
-    ax.axhline(1.0, color=INK, lw=1.0, ls=(0, (4, 3)), zorder=4)
+    ax.axhline(
+        1.0,
+        color=INK,
+        lw=PARAMS.limit_line_width,
+        ls=PARAMS.limit_dash,
+        zorder=PARAMS.limit_zorder,
+    )
     ax.text(
-        0.005,
+        PARAMS.statistic_label_y,
         1.0,
         "limit",
         transform=ax.get_yaxis_transform(),
         ha="left",
         va="bottom",
         color=INK,
-        fontsize=8,
-        zorder=4,
+        fontsize=PARAMS.small_font_size,
+        zorder=PARAMS.limit_zorder,
     )
     if xlim is None or xlim[0] <= on <= xlim[1]:
-        ax.axvline(on, color=INK2, lw=0.8, ls=(0, (1, 2)), zorder=2)
+        ax.axvline(
+            on,
+            color=INK2,
+            lw=PARAMS.onset_line_width,
+            ls=PARAMS.onset_dash,
+            zorder=PARAMS.onset_zorder,
+        )
         ax.text(
             on,
-            0.06,
+            PARAMS.limit_label_x,
             " detection on",
             transform=ax.get_xaxis_transform(),
             color=INK2,
-            fontsize=7.5,
+            fontsize=PARAMS.tiny_font_size,
             ha="left",
             va="bottom",
         )
 
 
-def statistics_figure(panels, events, start, title, path, joint=None, xlim=None, binw=0.5):
+def statistics_figure(
+    panels, events, start, title, path, joint=None, xlim=None, binw=PARAMS.bin_width_s
+):
     fig, axes = plt.subplots(
         len(panels),
         1,
-        figsize=(9, 2.8 * len(panels)),
+        figsize=(PARAMS.panel_width, PARAMS.panel_height * len(panels)),
         sharex=True,
         constrained_layout=True,
         squeeze=False,
@@ -191,19 +217,31 @@ def statistics_figure(panels, events, start, title, path, joint=None, xlim=None,
         lows = []
         for y, color, label in series:
             xb, yb = binned_max(x, y, binw)
-            ax.plot(xb, yb, color=color, label=label, lw=1.0 if color == S3 else 1.4)
-            lows.append(np.nanmin(np.maximum(yb, 1e-3)) if len(yb) else 1.0)
+            ax.plot(xb, yb, color=color, label=label, lw=1.0 if color == S3 else PARAMS.line_width)
+            lows.append(np.nanmin(np.maximum(yb, PARAMS.y_value_floor)) if len(yb) else 1.0)
         _decorate(ax, events, x, alarm, p.t[armed][0] - start + WARMUP, xlim)
         ax.set_yscale("log")
         ax.set_ylabel("statistic / limit")
-        ax.set_ylim(bottom=max(0.02, min(lows) * 0.8))
+        ax.set_ylim(bottom=max(PARAMS.y_floor, min(lows) * PARAMS.y_floor_margin))
         ax.set_title(p.label, loc="left")
-    axes[0, 0].legend(loc="upper left", bbox_to_anchor=(0.0, -0.02), ncol=3, fontsize=8)
+    axes[0, 0].legend(
+        loc="upper left",
+        bbox_to_anchor=PARAMS.legend_anchor,
+        ncol=PARAMS.legend_columns,
+        fontsize=PARAMS.small_font_size,
+    )
     axes[-1, 0].set_xlabel("time after the first PLC reference (s)")
     if xlim is not None:
         axes[-1, 0].set_xlim(*xlim)
-    fig.suptitle(title, x=0.01, ha="left", fontsize=11, fontweight="bold", color=INK)
-    fig.savefig(path, dpi=150)
+    fig.suptitle(
+        title,
+        x=PARAMS.title_x,
+        ha="left",
+        fontsize=PARAMS.suptitle_size,
+        fontweight="bold",
+        color=INK,
+    )
+    fig.savefig(path, dpi=PARAMS.dpi)
     plt.close(fig)
 
 
@@ -221,23 +259,44 @@ def friction_figure(t, status, start, truth_t, truth, title, path):
         b = wear_truth(t_abs)
         truth_label = "truth (configured wear schedule)"
     x = t_abs - start
-    fig, axes = plt.subplots(2, 4, figsize=(10, 5.2), sharex=True, constrained_layout=True)
-    for j, ax in enumerate(axes.flat[:7]):
-        ax.plot(x, est[:, j], color=S1, label="v2 EKF estimate", zorder=2)
-        ax.plot(x, b[:, j], color=INK, lw=1.2, ls=(0, (4, 3)), label=truth_label, zorder=3)
+    fig, axes = plt.subplots(
+        PARAMS.friction_grid_rows,
+        PARAMS.friction_grid_cols,
+        figsize=PARAMS.friction_figsize,
+        sharex=True,
+        constrained_layout=True,
+    )
+    for j, ax in enumerate(axes.flat[: ROBOT.dof]):
+        ax.plot(x, est[:, j], color=S1, label="v2 EKF estimate", zorder=PARAMS.estimate_zorder)
+        ax.plot(
+            x,
+            b[:, j],
+            color=INK,
+            lw=PARAMS.truth_line_width,
+            ls=PARAMS.limit_dash,
+            label=truth_label,
+            zorder=PARAMS.truth_zorder,
+        )
         ax.set_title(f"a{j + 1}", loc="left")
-        if j % 4 == 0:
+        if j % PARAMS.friction_grid_cols == 0:
             ax.set_ylabel("viscous friction (N*m*s/rad)")
-    legend_ax = axes.flat[7]
+    legend_ax = axes.flat[PARAMS.legend_panel]
     legend_ax.axis("off")
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    legend_ax.legend(handles, labels, loc="center left", fontsize=9)
+    legend_ax.legend(handles, labels, loc="center left", fontsize=PARAMS.font_size)
     for ax in axes[1]:
         ax.set_xlabel("time after the first PLC reference (s)")
-    fig.suptitle(title, x=0.01, ha="left", fontsize=11, fontweight="bold", color=INK)
-    fig.savefig(path, dpi=150)
+    fig.suptitle(
+        title,
+        x=PARAMS.title_x,
+        ha="left",
+        fontsize=PARAMS.suptitle_size,
+        fontweight="bold",
+        color=INK,
+    )
+    fig.savefig(path, dpi=PARAMS.dpi)
     plt.close(fig)
-    last = x >= x[-1] - 10.0 if len(x) else np.zeros(0, dtype=bool)
+    last = x >= x[-1] - PARAMS.friction_tail_s if len(x) else np.zeros(0, dtype=bool)
     return [
         float(est[last, j].mean() / b[last, j].mean() - 1.0) if last.any() else math.nan
         for j in range(layout.DOF)

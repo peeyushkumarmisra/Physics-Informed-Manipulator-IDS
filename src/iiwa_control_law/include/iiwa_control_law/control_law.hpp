@@ -16,6 +16,7 @@
 
 #include <cstdint>
 
+#include "iiwa_control_law/params.hpp"
 #include "iiwa_control_law/types.hpp"
 
 namespace iiwa_control_law {
@@ -31,9 +32,16 @@ struct Gains {
     // invalidates an old calibration.
     static Gains iiwaDefault() {
         Gains g;
-        g.kp << 800.0, 800.0, 600.0, 600.0, 250.0, 150.0, 50.0;
-        g.kd << 64.6, 81.6, 32.4, 32.0, 6.4, 3.8, 1.4;
-        g.effort_limit << 320.0, 320.0, 176.0, 176.0, 110.0, 40.0, 40.0;
+        g.kp << testbed::robot::kp[0], testbed::robot::kp[1], testbed::robot::kp[2],
+            testbed::robot::kp[3], testbed::robot::kp[4], testbed::robot::kp[5],
+            testbed::robot::kp[6];
+        g.kd << testbed::robot::kd[0], testbed::robot::kd[1], testbed::robot::kd[2],
+            testbed::robot::kd[3], testbed::robot::kd[4], testbed::robot::kd[5],
+            testbed::robot::kd[6];
+        g.effort_limit << testbed::robot::effort_limits_nm[0], testbed::robot::effort_limits_nm[1],
+            testbed::robot::effort_limits_nm[2], testbed::robot::effort_limits_nm[3],
+            testbed::robot::effort_limits_nm[4], testbed::robot::effort_limits_nm[5],
+            testbed::robot::effort_limits_nm[6];
         return g;
     }
 };

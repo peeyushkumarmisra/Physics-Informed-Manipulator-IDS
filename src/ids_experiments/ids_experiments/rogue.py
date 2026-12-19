@@ -1,12 +1,16 @@
 import numpy as np
+from testbed_params import load
+
+ROBOT = load("common", "robot")
+UNITS = load("common", "units")
 
 MARK = "rogue"
-HOME = (0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0)
-JOINT_NAMES = tuple(f"joint_a{i}" for i in range(1, 8))
+HOME = ROBOT.home_rad
+JOINT_NAMES = tuple(f"joint_a{i}" for i in range(1, ROBOT.dof + 1))
 
 
 def stamp_of(msg):
-    return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+    return msg.header.stamp.sec + msg.header.stamp.nanosec * UNITS.ns_to_s
 
 
 def offset_position(position, attack):

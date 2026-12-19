@@ -7,10 +7,15 @@ from ids_experiments.reports import NodeReport
 from ids_experiments.scenario import load_scenario
 from ids_experiments.shutdown import init, spin_until_shutdown, StopFlag
 from ids_interfaces.msg import AttackTruth, JointMeasurement, JointReference
+from testbed_params import load
+
+PARAMS = load("ids_experiments", "mitm_node")
+ROS = load("common", "ros")
+UNITS = load("common", "units")
 
 
 def stamp_of(msg):
-    return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+    return msg.header.stamp.sec + msg.header.stamp.nanosec * UNITS.ns_to_s
 
 
 class SetpointMitm(Node):
@@ -25,7 +30,7 @@ class SetpointMitm(Node):
         self.declare_parameter("measurement_output", "/robot/measurement")
         self.declare_parameter("kp", list(IIWA_KP))
         self.declare_parameter("kd", list(IIWA_KD))
-        self.declare_parameter("reference_hold", 0.05)
+        self.declare_parameter("reference_hold", PARAMS.reference_hold_s)
         self.declare_parameter("report_file", "")
         path = self.get_parameter("scenario_file").value
         scenario = load_scenario(path) if path else None
@@ -43,13 +48,16 @@ class SetpointMitm(Node):
             },
         )
         self._output = self.create_publisher(
-            JointReference, self.get_parameter("output_topic").value, 100
+            JointReference, self.get_parameter("output_topic").value, ROS.stream_qos_depth
         )
         self._truth = self.create_publisher(
-            AttackTruth, self.get_parameter("truth_topic").value, 100
+            AttackTruth, self.get_parameter("truth_topic").value, ROS.stream_qos_depth
         )
         self._input = self.create_subscription(
-            JointReference, self.get_parameter("input_topic").value, self._forward, 100
+            JointReference,
+            self.get_parameter("input_topic").value,
+            self._forward,
+            ROS.stream_qos_depth,
         )
         if scenario is not None and scenario.cover_torque:
             self._cover = TorqueCover(
@@ -58,10 +66,15 @@ class SetpointMitm(Node):
                 self.get_parameter("reference_hold").value,
             )
             self._measurement = self.create_publisher(
-                JointMeasurement, self.get_parameter("measurement_output").value, 100
+                JointMeasurement,
+                self.get_parameter("measurement_output").value,
+                ROS.stream_qos_depth,
             )
             self.create_subscription(
-                JointMeasurement, self.get_parameter("measurement_input").value, self._relay, 100
+                JointMeasurement,
+                self.get_parameter("measurement_input").value,
+                self._relay,
+                ROS.stream_qos_depth,
             )
             self.get_logger().info("torque-report cover active: relaying measurements")
         for a in self._schedule.attacks:

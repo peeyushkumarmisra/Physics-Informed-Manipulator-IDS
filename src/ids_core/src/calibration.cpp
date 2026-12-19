@@ -24,6 +24,7 @@
 
 #include "ids_core/dual_ewma.hpp"
 #include "ids_core/limit_selection.hpp"
+#include "ids_core/params.hpp"
 #include "ids_core/sha256.hpp"
 #include "iiwa_control_law/robot_model.hpp"
 
@@ -210,8 +211,9 @@ void scales(const std::vector<Vec7>& data, const Vec7& mean, const Vec7& stddev,
     const double dt = 1.0 / config.nominal_rate_hz;
     ewma.configure(dt, config.ewma.tau_fast, config.ewma.tau_slow);
     // Skip the first 2 * tau_slow while the averages settle.
-    const auto skip = static_cast<std::size_t>(2.0 * config.ewma.tau_slow / dt);
-    if (data.size() <= skip + 10) {
+    const auto skip = static_cast<std::size_t>(params::calibration::settle_time_constants *
+                                               config.ewma.tau_slow / dt);
+    if (data.size() <= skip + params::calibration::min_samples_after_settle) {
         return;
     }
     Vec7 sd = Vec7::Zero();
@@ -257,14 +259,17 @@ Calibration CalibrationRecorder::finalize(const IdsConfig& config, const std::st
     model.clear_count = config.detector.clear_count;
     model.hysteresis = config.detector.hysteresis;
     model.kind = StatisticKind::kDifference;
-    cal.limit = config.detector.limit_override > 0.0 ? config.detector.limit_override
-                                                     // Fixed seeds (7 and 11): the same settings
-                                                     // always give the same limits.
-                                                     : selectLimit(model, target, 20.0, 7);
+    cal.limit = config.detector.limit_override > 0.0
+                    ? config.detector.limit_override
+                    // Fixed seeds (7 and 11): the same settings
+                    // always give the same limits.
+                    : selectLimit(model, target, params::calibration::simulated_hours,
+                                  params::calibration::seed_limit);
     model.kind = StatisticKind::kSlow;
     cal.slow_limit = config.detector.slow_limit_override > 0.0
                          ? config.detector.slow_limit_override
-                         : selectLimit(model, target, 20.0, 11);
+                         : selectLimit(model, target, params::calibration::simulated_hours,
+                                       params::calibration::seed_slow_limit);
     return cal;
 }
 

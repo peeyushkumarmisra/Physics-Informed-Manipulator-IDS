@@ -10,6 +10,9 @@
 cmake_minimum_required(VERSION 3.16)
 project(ids_core VERSION 1.4.0 LANGUAGES CXX)
 
+# Numbers come from the repository's params.yaml through a generated header.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../testbed_params/cmake/testbed_params.cmake)
+
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 20)
 endif()
@@ -50,6 +53,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 )
 target_link_libraries(${PROJECT_NAME} PUBLIC iiwa_control_law::iiwa_control_law Eigen3::Eigen)
 target_link_libraries(${PROJECT_NAME} PRIVATE yaml-cpp::yaml-cpp)
+# numbers from params.yaml, as the generated header ids_core/params.hpp
+testbed_params_header(${PROJECT_NAME})
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
 
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})

@@ -21,6 +21,7 @@
 #include "ids_core/calibration.hpp"
 #include "ids_core/config.hpp"
 #include "ids_core/ids_pipeline.hpp"
+#include "ids_core/params.hpp"
 
 namespace ids_core {
 
@@ -39,12 +40,12 @@ struct Array2 {
 Array2 readNpy(const std::string& path);
 void writeNpy(const std::string& path, const Array2& array);
 
-constexpr std::size_t kReferenceColumns = 25;
-constexpr std::size_t kMeasurementColumns = 24;
+constexpr std::size_t kReferenceColumns = testbed::replay_layout::reference_columns;
+constexpr std::size_t kMeasurementColumns = testbed::replay_layout::measurement_columns;
 // Output row: t, mode, valid, alarm, latched, primary joint, onset, NIS, then 7 values each of
 //             disturbance, fast statistic, slow statistic, command statistic, friction
 //             estimate, physics alarm flags and command error.
-constexpr std::size_t kReplayColumns = 57;
+constexpr std::size_t kReplayColumns = testbed::replay_layout::replay_columns;
 
 void appendReference(Array2& array, const iiwa_control_law::ReferenceSample& sample);
 void appendMeasurement(Array2& array, const Measurement& measurement);
@@ -53,8 +54,8 @@ void appendMeasurement(Array2& array, const Measurement& measurement);
 //         Without a calibration the replay calibrates for calibration_duration seconds and
 //         stops; with one it arms and detects.
 struct ReplayOptions {
-    double warmup = 2.0;
-    double calibration_duration = 120.0;
+    double warmup = params::replay::warmup_s;
+    double calibration_duration = params::replay::calibration_duration_s;
     const Calibration* calibration = nullptr;
 };
 

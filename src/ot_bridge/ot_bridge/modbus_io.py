@@ -8,14 +8,18 @@ from ot_bridge.modbus_map import (
     STATUS_REGISTERS,
     STATUS_STEP_ACK,
 )
+from testbed_params import load
 
-FC_COIL = 1
-FC_DISCRETE = 2
-FC_HOLDING = 3
-FC_INPUT = 4
+PARAMS = load("ot_bridge", "modbus_io")
+MODBUS = load("common", "modbus")
 
-HOLDING_SIZE = 64
-INPUT_SIZE = 16
+FC_COIL = PARAMS.fc_coil
+FC_DISCRETE = PARAMS.fc_discrete
+FC_HOLDING = PARAMS.fc_holding
+FC_INPUT = PARAMS.fc_input
+
+HOLDING_SIZE = PARAMS.holding_size
+INPUT_SIZE = PARAMS.input_size
 
 
 def new_context():
@@ -89,7 +93,7 @@ class LocalStore(Store):
         return list(self._hr[address : address + count])
 
     def write_holding(self, address, values):
-        self._hr[address : address + len(values)] = [int(v) & 0xFFFF for v in values]
+        self._hr[address : address + len(values)] = [int(v) & MODBUS.u16_max for v in values]
 
     def read_coil(self, address):
         return bool(self._co[address])
@@ -101,7 +105,7 @@ class LocalStore(Store):
         return list(self._ir[address : address + count])
 
     def write_input(self, address, values):
-        self._ir[address : address + len(values)] = [int(v) & 0xFFFF for v in values]
+        self._ir[address : address + len(values)] = [int(v) & MODBUS.u16_max for v in values]
 
 
 def _call(method, *args, device_id, **kwargs):
@@ -116,7 +120,7 @@ def _call(method, *args, device_id, **kwargs):
 
 class TcpStore(Store):
 
-    def __init__(self, host, port=502, device_id=1, timeout=1.0):
+    def __init__(self, host, port=MODBUS.port, device_id=1, timeout=PARAMS.timeout_s):
         from pymodbus.client import ModbusTcpClient
 
         self.client = ModbusTcpClient(host, port=port, timeout=timeout)
@@ -172,8 +176,8 @@ def read_command(store):
 def write_status(store, halted, step_ack, reference_seq):
     values = [0] * STATUS_REGISTERS
     values[STATUS_HALTED] = 1 if halted else 0
-    values[STATUS_STEP_ACK] = int(step_ack) & 0xFFFF
-    values[STATUS_REFERENCE_SEQ] = int(reference_seq) & 0xFFFF
+    values[STATUS_STEP_ACK] = int(step_ack) & MODBUS.u16_max
+    values[STATUS_REFERENCE_SEQ] = int(reference_seq) & MODBUS.u16_max
     store.write_holding(STATUS_BASE, values)
 
 

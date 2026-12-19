@@ -13,6 +13,7 @@
 
 #include "ids_core/closed_loop_model.hpp"
 #include "ids_core/config.hpp"
+#include "ids_core/params.hpp"
 #include "ids_core/types.hpp"
 
 namespace ids_core {
@@ -32,7 +33,7 @@ struct EkfOutput {
 
 class Ekf {
   public:
-    static constexpr std::size_t kHistory = 256;
+    static constexpr std::size_t kHistory = params::ekf::history;
 
     Ekf(ClosedLoopModel& model, const EkfConfig& config, EstimatorMode mode);
 

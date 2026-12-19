@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ids_core/params.hpp"
+
 namespace ids_core {
 
 // Smoothing factor from a time constant: tau = 0.0448 s at 100 Hz gives lambda = 0.2.
@@ -44,12 +46,12 @@ double DualEwma::sigmaDifference() const {
     const double b = ls_ / (2.0 - ls_);
     const double c = lf_ * ls_ / (1.0 - (1.0 - lf_) * (1.0 - ls_));
     const double var = a * (1.0 - pf2_) + b * (1.0 - ps2_) - 2.0 * c * (1.0 - pfs_);
-    return std::sqrt(std::max(var, 1e-12));
+    return std::sqrt(std::max(var, testbed::numerics::eps_tiny));
 }
 
 double DualEwma::sigmaSlow() const {
     const double b = ls_ / (2.0 - ls_);
-    return std::sqrt(std::max(b * (1.0 - ps2_), 1e-12));
+    return std::sqrt(std::max(b * (1.0 - ps2_), testbed::numerics::eps_tiny));
 }
 
 double DualEwma::asymptoticSigmaDifference() const {

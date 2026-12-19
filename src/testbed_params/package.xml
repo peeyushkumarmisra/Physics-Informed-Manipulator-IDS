@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<!-- package.xml: the loader that gives every package its numbers from params.yaml. -->
+<package format="3">
+    <!-- Identity -->
+    <name>testbed_params</name>
+    <version>2.0.0</version>
+    <description>Loads named blocks of numbers from the repository's params.yaml for Python modules, and generates the matching constexpr header for C++ packages.</description>
+    <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
+    <license>MIT</license>
+
+    <!-- Dependencies -->
+    <exec_depend>python3-yaml</exec_depend>
+    <build_export_depend>python3-yaml</build_export_depend>
+    <test_depend>python3-pytest</test_depend>
+
+    <!-- Build -->
+    <export>
+        <build_type>ament_python</build_type>
+    </export>
+</package>

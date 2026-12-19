@@ -6,23 +6,30 @@ from ids_experiments.trajectory import move_duration
 from ot_bridge.modbus_io import write_command
 from ot_bridge.modbus_map import CellCommand, COIL_IDS_ALARM, COIL_SAFE_STOP, KIND_DWELL
 from ot_bridge.soft_sequencer import SoftSequencer
+from testbed_params import load
 
-VELOCITY_LIMITS = np.array([1.4834, 1.4834, 1.7452, 1.3089, 2.2688, 2.356, 2.356])
+PARAMS = load("ot_bridge", "soft_plc")
+CELL = load("common", "cell")
+MODBUS = load("common", "modbus")
+PAYLOAD = load("common", "payload")
+ROBOT = load("common", "robot")
+
+VELOCITY_LIMITS = np.array(ROBOT.velocity_limits_rad_s)
 
 
 def build_program(
     start,
     stations,
-    payload_mass=5.0,
-    travel_time=4.0,
-    approach_time=2.0,
-    dwell=0.5,
-    speed_scale=0.5,
-    max_acceleration=2.0,
+    payload_mass=PAYLOAD.mass_kg,
+    travel_time=CELL.travel_time_s,
+    approach_time=CELL.approach_time_s,
+    dwell=CELL.dwell_s,
+    speed_scale=CELL.speed_scale,
+    max_acceleration=CELL.max_acceleration_rad_s2,
     places=None,
 ):
     limits = VELOCITY_LIMITS * speed_scale
-    accel = np.full(7, max_acceleration)
+    accel = np.full(ROBOT.dof, max_acceleration)
     travel = max(
         travel_time,
         move_duration(stations["a"]["hover"], stations["b"]["hover"], limits, accel),
@@ -47,7 +54,7 @@ def stations_from_urdf(urdf, start, source, destination, hover_height, grab_heig
 
 class PlcCore:
 
-    def __init__(self, start, program, passes=0, scan_period=0.01):
+    def __init__(self, start, program, passes=0, scan_period=CELL.scan_period_s):
         self._start = np.asarray(start, dtype=float).copy()
         self._sequencer = SoftSequencer(start, program, passes=passes)
         self._dt = scan_period
@@ -70,7 +77,7 @@ class PlcCore:
         return self._sequencer.finished
 
     def scan(self, store):
-        self._scan_seq = (self._scan_seq + 1) & 0xFFFF
+        self._scan_seq = (self._scan_seq + 1) & MODBUS.u16_max
         alarm = store.read_coil(COIL_IDS_ALARM)
         if alarm:
             self._paused = True
@@ -98,7 +105,7 @@ class PlcCore:
         return command
 
 
-def run_server(core, host="0.0.0.0", port=502, scan_period=0.01):
+def run_server(core, host="0.0.0.0", port=MODBUS.port, scan_period=CELL.scan_period_s):
     import threading
     import time
 
@@ -129,5 +136,5 @@ def run_server(core, host="0.0.0.0", port=502, scan_period=0.01):
         asyncio.run(StartAsyncTcpServer(context=server_context, address=(host, port)))
     finally:
         stop.set()
-        worker.join(timeout=2.0)
+        worker.join(timeout=PARAMS.join_timeout_s)
     return store
