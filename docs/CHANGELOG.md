@@ -8,7 +8,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ## [1.4.0] — 2026-11-21 · `v1.4-ids-attacks-eval`
 
-**Harder attacks, and a proper way to score them.** Ten attack kinds, an attacker who also falsifies the robot's torque report, sweeps, an offline replay of recorded runs, an evaluation package and five baseline detectors. The IDS maths is unchanged, so v1.2 calibrations stay valid. Release notes, results and graphs: [`docs/v1.4.md`](docs/v1.4.md).
+**Harder attacks, and a proper way to score them.** Ten attack kinds, an attacker who also falsifies the robot's torque report, sweeps, an offline replay of recorded runs, an evaluation package and five baseline detectors. The IDS maths is unchanged, so v1.2 calibrations stay valid. Release notes, results and graphs: [`docs/v1.4.md`](v1.4.md).
 
 > **Results are narrow:** seed 1, joint a4 only (step and covered step), 0.165 h of nominal data. Nine attack kinds and the sweeps are implemented and unit-tested, not run in simulation.
 
@@ -48,7 +48,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ## [1.2.0] — 2026-11-20 · `v1.2-ids-core-sim`
 
-**The dissertation experiment, rebuilt so its results can be trusted.** The IDS now predicts the arm's motion from the trusted PLC reference, watches all seven joints, learns friction wear, and is calibrated once. The dissertation's design runs alongside it on the same data. Release notes, results and graphs: [`docs/v1.2.md`](docs/v1.2.md).
+**The dissertation experiment, rebuilt so its results can be trusted.** The IDS now predicts the arm's motion from the trusted PLC reference, watches all seven joints, learns friction wear, and is calibrated once. The dissertation's design runs alongside it on the same data. Release notes, results and graphs: [`docs/v1.2.md`](v1.2.md).
 
 > **Results are narrow:** one seed, one attack on joint a4, one nominal run. There is no per-hour false-alarm rate, no ramp result and no result for the other joints yet.
 
@@ -77,7 +77,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 - **Setpoint MitM** (C16): a dormant on-path node with step and ramp attacks on any joint, plus `/attack/truth`.
 - **Bringup** (C17): `ids_bringup`, with simulation and experiment launches, a scenario and campaign file, a run supervisor (`summary.yaml` with a torque-saturation check), a campaign runner, MCAP recording and clean-up of leftover Gazebo servers.
 - **Repository hygiene:** `.gitattributes` (LF line endings; meshes and images stored as binary) and `.editorconfig` (shared indentation rules).
-- **Documentation:** [`README_REFINED.md`](README_REFINED.md) (the full story: objective, v1 problems, changes, algorithms, results, limitations, future work, challenges), a landing `README.md`, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md), [`docs/TESTING.md`](docs/TESTING.md), release notes [`docs/v1.2.md`](docs/v1.2.md) with four result graphs, `CONTRIBUTING.md` and the Apache-2.0 `LICENSE` declared by every package.
+- **Documentation:** [`README_REFINED.md`](README_REFINED.md) (the full story: objective, v1 problems, changes, algorithms, results, limitations, future work, challenges), a landing `README.md`, [`docs/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/CONFIGURATION.md`](CONFIGURATION.md), [`docs/TESTING.md`](TESTING.md), release notes [`docs/v1.2.md`](v1.2.md) with four result graphs, `CONTRIBUTING.md` and the Apache-2.0 `LICENSE` declared by every package.
 - **Plain-language comments in every source file:** a header explaining what the file does and why it matters for detecting attacks, plus comments on design decisions. Comments only: the code was checked to be unchanged (C++ after comment removal, Python by syntax tree, XML, YAML and JSON by parsed content).
 
 ### Changed
@@ -97,7 +97,7 @@ Everything removed is still available at tag `v1.0.0`.
 
 ### Fixed during testing
 
-Twenty-one problems (B1–B23, with B13 diagnosed and fixed as B14) were found and fixed between the first sandbox build and the final runs, among them: timing of the measurement windows (B19), a Gazebo server surviving between runs (B20), the arm collapsing at start-up (B21), false alarms at every grab and alarms that never cleared (B23), and others. The main ones are summarised in [`docs/v1.2.md` §6](docs/v1.2.md#6-problems-found-and-fixed).
+Twenty-one problems (B1–B23, with B13 diagnosed and fixed as B14) were found and fixed between the first sandbox build and the final runs, among them: timing of the measurement windows (B19), a Gazebo server surviving between runs (B20), the arm collapsing at start-up (B21), false alarms at every grab and alarms that never cleared (B23), and others. The main ones are summarised in [`docs/v1.2.md` §6](v1.2.md#6-problems-found-and-fixed).
 
 ### Known issues
 

@@ -15,7 +15,7 @@ RUN git clone --depth 1 --branch ${OPENPLC_REF} \
     && ./install.sh linux
 
 COPY plc/ /opt/openplc/webserver/st_files/cell/
-COPY docker/openplc-entrypoint.sh /openplc-entrypoint.sh
+COPY .devcontainer/openplc-entrypoint.sh /openplc-entrypoint.sh
 RUN chmod +x /openplc-entrypoint.sh
 
 EXPOSE 502 8080

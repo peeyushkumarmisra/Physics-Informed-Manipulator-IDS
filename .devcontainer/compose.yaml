@@ -28,8 +28,8 @@ x-robot-image: &robot-image
 services:
   robot:
     build:
-      context: .
-      dockerfile: docker/robot.Dockerfile
+      context: ..
+      dockerfile: .devcontainer/robot.Dockerfile
     image: thesis/robot:dev
     container_name: thesis-robot
     hostname: robot
@@ -45,16 +45,18 @@ services:
       QT_X11_NO_MITSHM: "1"
       LIBGL_ALWAYS_SOFTWARE: "1"
       PLC_HOST: "10.203.10.66"
+      PYTHONPATH: /ws/analysis
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./src:/ws/src
+      - ../src:/ws/src
       - robot_build:/ws/build
       - robot_install:/ws/install
       - robot_log:/ws/log
-      - ./data:/ws/data
-      - ./plc:/ws/plc:ro
-      - ./keystore/enclaves/cell/robot:/keystore/enclaves/cell/robot:ro
+      - ../data:/ws/data
+      - ../plc:/ws/plc:ro
+      - ../analysis:/ws/analysis
+      - ../keystore/enclaves/cell/robot:/keystore/enclaves/cell/robot:ro
     networks:
       control_net:
         ipv4_address: 10.203.10.10
@@ -63,14 +65,14 @@ services:
 
   plc:
     build:
-      context: .
-      dockerfile: docker/openplc.Dockerfile
+      context: ..
+      dockerfile: .devcontainer/openplc.Dockerfile
     image: thesis/openplc:dev
     container_name: thesis-plc
     hostname: plc
     init: true
     volumes:
-      - ./plc:/opt/openplc/webserver/st_files/cell:ro
+      - ../plc:/opt/openplc/webserver/st_files/cell:ro
     networks:
       control_net:
         ipv4_address: 10.203.10.20
@@ -91,18 +93,18 @@ services:
       ROS_SECURITY_ENCLAVE_OVERRIDE: /attacker/implant
       PLC_HOST: "10.203.10.20"
     volumes:
-      - ./src:/ws/src:ro
+      - ../src:/ws/src:ro
       - robot_install:/ws/install:ro
-      - ./data/cell:/ws/data/cell
-      - ./keystore/loot:/keystore:ro
+      - ../data/cell:/ws/data/cell
+      - ../keystore/loot:/keystore:ro
     networks:
       control_net:
         ipv4_address: 10.203.10.66
 
   ids:
     build:
-      context: .
-      dockerfile: docker/ids.Dockerfile
+      context: ..
+      dockerfile: .devcontainer/ids.Dockerfile
     image: thesis/ids:dev
     container_name: thesis-ids
     hostname: ids
@@ -115,12 +117,12 @@ services:
       ROS_SECURITY_ENCLAVE_OVERRIDE: /monitor/ids
       PLC_HOST: "10.203.20.20"
     volumes:
-      - ./src:/ws/src
+      - ../src:/ws/src
       - ids_build:/ws/build
       - ids_install:/ws/install
       - ids_log:/ws/log
-      - ./data:/ws/data
-      - ./keystore/enclaves/monitor/ids:/keystore/enclaves/monitor/ids:ro
+      - ../data:/ws/data
+      - ../keystore/enclaves/monitor/ids:/keystore/enclaves/monitor/ids:ro
     networks:
       monitor_net:
         ipv4_address: 10.203.20.30
@@ -134,8 +136,8 @@ services:
       PYTHONPATH: /ws/src/ids_security
     command: ["python3", "-m", "ids_security.make_keystore", "--out", "/keystore"]
     volumes:
-      - ./src:/ws/src:ro
-      - ./keystore:/keystore
+      - ../src:/ws/src:ro
+      - ../keystore:/keystore
 
   eng-ws:
     <<: *robot-image
@@ -146,9 +148,9 @@ services:
       <<: *ros-env
       PLC_WEB: "http://10.203.10.20:8080"
     volumes:
-      - ./src:/ws/src:ro
+      - ../src:/ws/src:ro
       - robot_install:/ws/install:ro
-      - ./plc:/ws/plc:ro
+      - ../plc:/ws/plc:ro
     networks:
       ops_net:
         ipv4_address: 10.203.30.90
@@ -166,7 +168,7 @@ services:
     ports:
       - "8081:8081"
     volumes:
-      - ./src:/ws/src:ro
+      - ../src:/ws/src:ro
     networks:
       control_net:
         ipv4_address: 10.203.10.80
@@ -184,10 +186,10 @@ services:
       ROS_DOMAIN_ID: "20"
       ROS_SECURITY_ENCLAVE_OVERRIDE: /monitor/ids
     volumes:
-      - ./src:/ws/src:ro
+      - ../src:/ws/src:ro
       - robot_install:/ws/install:ro
-      - ./data:/ws/data
-      - ./keystore/enclaves/monitor/ids:/keystore/enclaves/monitor/ids:ro
+      - ../data:/ws/data
+      - ../keystore/enclaves/monitor/ids:/keystore/enclaves/monitor/ids:ro
     networks:
       monitor_net:
         ipv4_address: 10.203.20.90

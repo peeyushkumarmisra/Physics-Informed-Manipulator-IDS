@@ -184,14 +184,14 @@ attacks:
 | `ros2 launch ids_ros ids.launch.py` | `run_mode` (`armed` \| `calibrate`), `thesis` (`true`) |
 | `ros2 run ids_bringup run_campaign` | `--only NAME/PATTERN …`, `--seeds N …`, `--dry-run`, `--rerun`, `--gui`, `--halt-on-alarm`, `--output-dir`, `--campaign`, `--pause` (5 s) |
 
-| `ros2 run ids_evaluation evaluate` | `RUN… --out DIR`, `--legacy FILE`, `--campaign`, `--calibration-dir` (`/ws/data/calibration`), `--limits V2 V2_SLOW THESIS THESIS_SLOW`, `--include-saturated`, `--grace` (1 s), `--tail` (30 s), `--no-plots` |
-| `ros2 run ids_evaluation compare_baselines` | as `evaluate`, plus `--train RUN`, `--urdf` (default: xacro of `iiwa_sim`), `--duration` (120 s), `--skip-replay`, `--skip-momentum`, `--replay-binary` |
-| `ros2 run ids_evaluation export_run` / `replay_run` / `split_legacy` | `RUN… [--force]` / `RUN --out OUT.npz (--calibrate C \| --calibration C) [--params ids.yaml] [--set name=value]` / `EXPORT --out DIR` |
+| `python3 -m ids_evaluation evaluate` | `RUN… --out DIR`, `--legacy FILE`, `--campaign`, `--calibration-dir` (`/ws/data/calibration`), `--limits V2 V2_SLOW THESIS THESIS_SLOW`, `--include-saturated`, `--grace` (1 s), `--tail` (30 s), `--no-plots` |
+| `python3 -m ids_evaluation compare_baselines` | as `evaluate`, plus `--train RUN`, `--urdf` (default: xacro of `iiwa_sim`), `--duration` (120 s), `--skip-replay`, `--skip-momentum`, `--replay-binary` |
+| `python3 -m ids_evaluation export_run` / `replay_run` / `split_legacy` | `RUN… [--force]` / `RUN --out OUT.npz (--calibrate C \| --calibration C) [--params ids.yaml] [--set name=value]` / `EXPORT --out DIR` |
 | `ids_replay` (installed by `ids_ros`) | `--urdf --params --reference --measurement --output`, `--calibrate OUT [--duration S]` or `--calibration IN`, `--warmup` (2 s), `--set name=value` |
 
 **Run supervisor** (`run_supervisor`, set by the experiment launch): `duration`, `summary_file`, `start_timeout` (300 s wall time), `progress_period` (30 s), `namespaces` (`ids`, `ids_thesis`), `effort_limits`, `saturation_warning` (0.01 = 1 % of windows).
 
-## 8. Containers (`compose.yaml`)
+## 8. Containers (`.devcontainer/compose.yaml`)
 
 | Setting | Value | Why |
 |---|---|---|

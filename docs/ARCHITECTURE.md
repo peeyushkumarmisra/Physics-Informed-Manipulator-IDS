@@ -42,9 +42,9 @@ flowchart LR
 | `ids_attacks` | Python | Ten attack kinds with ground truth, torque-report cover (no ROS; v1.4) |
 | `ids_experiments` | Python | `plc_planner`, `mitm`, scenario format, IK, trajectories |
 | `ids_bringup` | Python | Launch files, run folders, run supervisor, campaign runner, sweeps |
-| `ids_evaluation` | Python | Offline: bag export, metrics, `ids_replay` calls, baselines, figures, reports (v1.4) |
+| `ids_evaluation` (in `analysis/`, not a ROS package) | Python | Offline: bag export, metrics, `ids_replay` calls, baselines, figures, reports (v1.4) |
 
-Dependency order: `ids_interfaces`, `iiwa_control_law` → `ids_core` → `ids_ros`; `iiwa_control_law` → `iiwa_controllers` → `iiwa_sim` → `ids_attacks` → `ids_experiments` → `ids_bringup` → `ids_evaluation` (which also uses `ids_ros` for `ids_replay`).
+Dependency order: `ids_interfaces`, `iiwa_control_law` → `ids_core` → `ids_ros`; `iiwa_control_law` → `iiwa_controllers` → `iiwa_sim` → `ids_attacks` → `ids_experiments` → `ids_bringup`. `analysis/ids_evaluation` runs on top of the built workspace and uses `ids_ros` for `ids_replay`.
 
 ## 3. Nodes and topics
 
@@ -91,8 +91,8 @@ sequenceDiagram
 
 | Service | Image | Networks | Runs |
 |---|---|---|---|
-| `robot` | `docker/robot.Dockerfile` (ROS 2 Jazzy desktop, Gazebo Harmonic) | `control_net`, `monitor_net` | Gazebo, controller, planner, MitM, supervisor, recorder |
-| `ids` | `docker/ids.Dockerfile` (ROS 2 Jazzy base, Pinocchio, no Gazebo) | `monitor_net` | `ids_node` ×2 |
+| `robot` | `.devcontainer/robot.Dockerfile` (ROS 2 Jazzy desktop, Gazebo Harmonic) | `control_net`, `monitor_net` | Gazebo, controller, planner, MitM, supervisor, recorder |
+| `ids` | `.devcontainer/ids.Dockerfile` (ROS 2 Jazzy base, Pinocchio, no Gazebo) | `monitor_net` | `ids_node` ×2 |
 | `plc`, `attacker`, `eng-ws`, `hmi`, `range` | `ros:jazzy-ros-core` (placeholders, profile `planned`) | various | nothing yet |
 
 Cyclone DDS in `robot` and `ids` is pinned to the `monitor_net` address (`10.203.20.0/24`); without it, the robot can advertise its topics on the wrong interface and the IDS sees nothing (B17).

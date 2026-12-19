@@ -6,7 +6,7 @@
 [![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)](https://gazebosim.org/)
 [![C++](https://img.shields.io/badge/C%2B%2B-20-00599C)](#9-technologies-retained-introduced-and-replaced)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB)](#9-technologies-retained-introduced-and-replaced)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](../LICENSE)
 [![Release](https://img.shields.io/badge/release-v1.4.0-success)](CHANGELOG.md)
 
 > **In one sentence.** A model of the robot's physics watches all seven joints, compares how the arm actually moves with what the trusted PLC asked for, and raises an alarm when someone falsifies the setpoints on their way to the robot, while slow friction wear is learned instead of being mistaken for an attack.
@@ -201,7 +201,7 @@ flowchart TB
     robot --- ids
 ```
 
-`robot` sits on `control_net` and `monitor_net` (the `plc` placeholder on all three); `ids` sits only on `monitor_net`, so the attacker's network never reaches it. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+`robot` sits on `control_net` and `monitor_net` (the `plc` placeholder on all three); `ids` sits only on `monitor_net`, so the attacker's network never reaches it. Details: [`docs/ARCHITECTURE.md`](ARCHITECTURE.md).
 
 | | v1.0.0 | v1.2.0 |
 |---|---|---|
@@ -358,9 +358,9 @@ Only measured values; "not comparable" where the two releases measured different
 | `step_a4_cover`, same attack + falsified torque report | v2 | yes (physics channel only; the command check was blinded) | **0.050 s** | a4 | 2 (a1, 31 s and 50 s after the attack ended; open item B16) |
 | | thesis | yes | 0.050 s | a4 | 1 |
 
-**Baselines** (trained on the first 123 s of `nominal`, scored on the rest and on both attack runs): a static threshold and a single EWMA on the same disturbance estimate detect both attacks as fast as v2 but raise 1 false alarm each in the held-out 0.131 h; the momentum observer misses the plain step and catches the covered one, because the falsified torque is its own input; the commanded-torque variant raised 18 false alarms in the cover run. Details, graphs and the discussion: [`docs/v1.4.md`](docs/v1.4.md).
+**Baselines** (trained on the first 123 s of `nominal`, scored on the rest and on both attack runs): a static threshold and a single EWMA on the same disturbance estimate detect both attacks as fast as v2 but raise 1 false alarm each in the held-out 0.131 h; the momentum observer misses the plain step and catches the covered one, because the falsified torque is its own input; the commanded-torque variant raised 18 false alarms in the cover run. Details, graphs and the discussion: [`docs/v1.4.md`](v1.4.md).
 
-![v2 and thesis IDS during the covered attack](docs/v1.4/v1.4_attack_step_a4_cover.png)
+![v2 and thesis IDS during the covered attack](../media/v1.4/v1.4_attack_step_a4_cover.png)
 
 *Covered attack on a4: v2 (top) is far above its limit within 50 ms although the torque report was falsified.*
 
@@ -373,11 +373,11 @@ Only measured values; "not comparable" where the two releases measured different
 | `step_a4`, +0.02 rad, 120–130 s | v2 | Alarm at 120.055 s, 50 ms after the first falsified setpoint, on a4. Peaks: fast 111×, slow 429×, command check 9022× the limit. a7 also flagged briefly at the attack edges (B4). Cleared 24.3 s after onset |
 | | thesis | No alarm during the attack (4 windows over the limit at the start, one short of the debounce); 0.14 s alarm when the setpoint stepped back |
 
-![IDS statistics, step_a4 run](docs/v1.2/v1.2_statistics_step_a4.png)
+![IDS statistics, step_a4 run](../media/v1.2/v1.2_statistics_step_a4.png)
 
 *Joint a4's fast and slow readings divided by their limits (dashed line = alarm limit), with the highest reading of the other joints. Grey band: the attack. Red ticks: alarms. v2 (top) jumps two orders of magnitude above the limit; thesis mode (bottom) barely reacts.*
 
-More graphs and the full discussion of the v1.2 results: [`docs/v1.2.md`](docs/v1.2.md).
+More graphs and the full discussion of the v1.2 results: [`docs/v1.2.md`](v1.2.md).
 
 ---
 
@@ -398,7 +398,7 @@ docker compose up -d robot ids     # start both containers
 
 ```bash
 # robot container (VS Code "Reopen in Container", or: docker compose exec robot bash)
-cd /ws && colcon build --packages-up-to ids_bringup ids_evaluation && source install/setup.bash
+cd /ws && colcon build --packages-up-to ids_bringup && source install/setup.bash
 
 # ids container (docker compose exec ids bash)
 cd /ws && colcon build --packages-up-to ids_ros && source install/setup.bash
@@ -422,8 +422,8 @@ All times are simulation time. Each run writes `data/runs/<date-time>_<scenario>
 | 6. Full campaign (45 runs, about 3 h) | (keep running) | `ros2 run ids_bringup run_campaign` |
 | 7. Covered attack (v1.4) | (keep running) | `ros2 run ids_bringup run_campaign --only step_a4_cover --seeds 1` |
 | 8. A sweep (v1.4; plan first) | (keep running) | `ros2 run ids_bringup run_campaign --only 'step_sweep_*' --seeds 1 --dry-run` |
-| 9. Score runs (v1.4) | — | `ros2 run ids_evaluation evaluate RUN_FOLDERS... --out /ws/data/eval` |
-| 10. Compare with baselines (v1.4) | — | `ros2 run ids_evaluation compare_baselines RUN_FOLDERS... --train NOMINAL_RUN --out /ws/data/compare` |
+| 9. Score runs (v1.4) | — | `python3 -m ids_evaluation evaluate RUN_FOLDERS... --out /ws/data/eval` |
+| 10. Compare with baselines (v1.4) | — | `python3 -m ids_evaluation compare_baselines RUN_FOLDERS... --train NOMINAL_RUN --out /ws/data/compare` |
 
 **Check a run:**
 
@@ -452,9 +452,9 @@ Scenarios: `smoke`, `calibration`, `nominal`, `step_a1` … `step_a7`, `ramp_a1`
 | Scenarios, campaign and sweeps | `src/ids_bringup/config/campaign.yaml` |
 | Attack kinds and the torque cover | `src/ids_attacks/ids_attacks/library.py`, `cover.py`; MitM parameters |
 | Evaluation | command options of `ids_evaluation` (`--help`) |
-| Containers and networks | `compose.yaml` |
+| Containers and networks | `.devcontainer/compose.yaml` |
 
-Every IDS setting is a ROS parameter with the same dotted name (`detector.debounce`, `ekf.q_friction`, …). The full reference, with defaults and what each one does, is in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
+Every IDS setting is a ROS parameter with the same dotted name (`detector.debounce`, `ekf.q_friction`, …). The full reference, with defaults and what each one does, is in [`docs/CONFIGURATION.md`](CONFIGURATION.md).
 
 ---
 
@@ -465,7 +465,7 @@ Every IDS setting is a ROS parameter with the same dotted name (`detector.deboun
 colcon test --packages-select iiwa_control_law ids_core ids_ros && colcon test-result --verbose
 
 # robot container
-colcon test --packages-select iiwa_controllers iiwa_sim ids_attacks ids_experiments ids_bringup ids_evaluation
+colcon test --packages-select iiwa_controllers iiwa_sim ids_attacks ids_experiments ids_bringup && python3 -m pytest /ws/analysis/tests
 colcon test-result --verbose
 flake8 --max-line-length 99 --extend-ignore E203 src
 ```
@@ -481,7 +481,7 @@ flake8 --max-line-length 99 --extend-ignore E203 src
 | `ids_experiments`, `ids_bringup` | Trajectories, handover order, scenarios, IK, start-up and shutdown, campaign, sweeps, cover wiring, run files, health checks |
 | `ids_evaluation` (51) | Layouts, metrics, export, baselines (incl. the momentum observer on a simulated arm), replay calls, reports, commands |
 
-How each check was verified (sandbox, user's machine, or Gazebo), and what is still open: [`docs/TESTING.md`](docs/TESTING.md).
+How each check was verified (sandbox, user's machine, or Gazebo), and what is still open: [`docs/TESTING.md`](TESTING.md).
 
 ---
 

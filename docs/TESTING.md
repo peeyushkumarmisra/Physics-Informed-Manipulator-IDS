@@ -17,8 +17,8 @@ colcon test --packages-select iiwa_control_law ids_core ids_ros
 colcon test-result --verbose
 
 # robot container: controller, simulation, planner and attacker, bringup
-cd /ws && colcon build --packages-up-to ids_bringup ids_evaluation
-colcon test --packages-select iiwa_controllers iiwa_sim ids_attacks ids_experiments ids_bringup ids_evaluation
+cd /ws && colcon build --packages-up-to ids_bringup
+colcon test --packages-select iiwa_controllers iiwa_sim ids_attacks ids_experiments ids_bringup && python3 -m pytest /ws/analysis/tests
 colcon test-result --verbose
 
 # Python style (the repository's .flake8 is not mounted into the containers, so pass its settings)
@@ -111,8 +111,8 @@ From v1.4 the runs are scored with the evaluation package (add `--rerun` to repe
 
 ```bash
 R=$(ls -d /ws/data/runs/*_nominal_s1 | tail -1); S=$(ls -d /ws/data/runs/*_step_a4_s1 | tail -1)
-ros2 run ids_evaluation evaluate $R $S --out /ws/data/eval
-ros2 run ids_evaluation compare_baselines $R $S --train $R --out /ws/data/compare
+python3 -m ids_evaluation evaluate $R $S --out /ws/data/eval
+python3 -m ids_evaluation compare_baselines $R $S --train $R --out /ws/data/compare
 ```
 
 ## 5. Benchmark

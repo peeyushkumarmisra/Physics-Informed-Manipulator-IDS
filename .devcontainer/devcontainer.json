@@ -9,7 +9,7 @@
 
 {
   "name": "thesis-robot",
-  "dockerComposeFile": ["../compose.yaml"],
+  "dockerComposeFile": ["compose.yaml"],
   "service": "robot",
   // Start the IDS container too: experiments need both.
   "runServices": ["robot", "ids"],
