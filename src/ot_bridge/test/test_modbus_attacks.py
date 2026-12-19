@@ -19,10 +19,13 @@ from ot_bridge.modbus_attacks import (
 from ot_bridge.modbus_io import LocalStore
 from ot_bridge.modbus_map import (
     CellCommand,
+    COIL_RUN,
     COIL_SAFE_STOP,
     COMMAND_REGISTERS,
     KIND_MOVE,
     REG_CONTEXT,
+    REG_RUN_REQUEST,
+    STATUS_BASE,
 )
 
 HOME = CellCommand(step=1, kind=KIND_MOVE, q_target=np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0]))
@@ -55,16 +58,33 @@ def test_payload_poison_flips_the_context_register():
     assert after[REG_CONTEXT] == 0
 
 
-def test_block_freeze_holds_a_constant_block():
-    """Purpose: Checks block freeze holds a constant block."""
+def test_block_freeze_holds_a_constant_block_but_keeps_the_heartbeat():
+    """Purpose: Checks a freeze holds the motion but lets the scan counter and run id advance."""
     attacker = ModbusAttacker(block=BlockAttack(3, "freeze", 2.0, 4.0))
     attacker.transform(1.9, HOME.to_registers())
-    moving_a = CellCommand(step=5, q_target=np.full(7, 0.1)).to_registers()
-    moving_b = CellCommand(step=6, q_target=np.full(7, 0.9)).to_registers()
+    moving_a = CellCommand(step=5, seq=10, run=1, q_target=np.full(7, 0.1)).to_registers()
+    moving_b = CellCommand(step=6, seq=11, run=1, q_target=np.full(7, 0.9)).to_registers()
     first, _ = attacker.transform(2.5, moving_a)
     second, _ = attacker.transform(3.5, moving_b)
-    # NEGATIVE SPACE
-    assert first == second
+    fa = CellCommand.from_registers(first)
+    fb = CellCommand.from_registers(second)
+    # NEGATIVE SPACE: the frozen motion is identical...
+    assert np.array_equal(fa.q_target, fb.q_target) and fa.step == fb.step
+    # CONTRACT: ...but the scan counter follows the live stream.
+    assert fa.seq == 10 and fb.seq == 11 and fa.run == 1 and fb.run == 1
+
+
+def test_a_new_run_resets_the_freeze():
+    """Purpose: Checks reset() lets a freeze take a fresh snapshot for a new run."""
+    attacker = ModbusAttacker(block=BlockAttack(3, "freeze", 0.0, 10.0))
+    a = CellCommand(step=1, q_target=np.full(7, 0.1)).to_registers()
+    b = CellCommand(step=2, q_target=np.full(7, 0.9)).to_registers()
+    first, _ = attacker.transform(0.5, a)
+    attacker.reset()
+    after, _ = attacker.transform(0.5, b)
+    # CONTRACT
+    assert np.allclose(CellCommand.from_registers(first).q_target, 0.1)
+    assert np.allclose(CellCommand.from_registers(after).q_target, 0.9)
 
 
 def test_scenario_builds_a_combined_attacker():
@@ -91,18 +111,34 @@ def test_scenario_builds_a_combined_attacker():
     assert payload[REG_CONTEXT] == 1
 
 
-def test_proxy_forwards_a_poisoned_block_and_passes_safe_stop():
-    """Purpose: Checks proxy forwards a poisoned block and passes safe stop."""
+def test_proxy_poisons_at_plc_time_and_relays_both_ways():
+    """Purpose: Checks the proxy uses PLC-scan time and relays run and status both ways."""
     schedule = AttackSchedule(
         [make_attack(1, "step", [3], magnitude=0.02, start=2.0, duration=4.0)]
     )
-    proxy = ProxyCore(ModbusAttacker(schedule=schedule))
+    proxy = ProxyCore(ModbusAttacker(schedule=schedule), scan_period=0.01)
     upstream, downstream = LocalStore(), LocalStore()
-    upstream.write_holding(0, HOME.to_registers())
-    upstream.write_coil(COIL_SAFE_STOP, True)
-    truth = proxy.refresh(3.0, upstream, downstream)
-    forwarded = CellCommand.from_registers(downstream.read_holding(0, COMMAND_REGISTERS))
-    # NEGATIVE SPACE
-    assert abs(forwarded.q_target[3] - (-1.18)) <= 1e-4 and truth.attack_active
-    # NEGATIVE SPACE
-    assert downstream.read_coil(COIL_SAFE_STOP)
+    # The robot asks for a run and reports its status downstream; the proxy relays both upstream.
+    downstream.write_holding(REG_RUN_REQUEST, [7])
+    downstream.write_holding(STATUS_BASE, [1, 42, 99, 0])
+    poisoned, clean = [], []
+    for scan in range(500):
+        command = CellCommand(seq=(scan + 1) & 0xFFFF, run=1, step=1, kind=KIND_MOVE)
+        command.q_target = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
+        upstream.write_holding(0, command.to_registers())
+        upstream.write_coil(COIL_RUN, True)
+        upstream.write_coil(COIL_SAFE_STOP, scan >= 450)
+        proxy.refresh(upstream, downstream)
+        joint3 = CellCommand.from_registers(
+            downstream.read_holding(0, COMMAND_REGISTERS)
+        ).q_target[3]
+        t = scan * 0.01
+        (poisoned if 2.0 <= t < 6.0 else clean).append(joint3)
+    # CONTRACT: the run request and status reached the PLC.
+    assert upstream.read_holding(REG_RUN_REQUEST, 1)[0] == 7
+    assert upstream.read_holding(STATUS_BASE, 3) == [1, 42, 99]
+    # CONTRACT: the run coil and safe stop reached the robot.
+    assert downstream.read_coil(COIL_RUN) and downstream.read_coil(COIL_SAFE_STOP)
+    # NEGATIVE SPACE: joint 3 is poisoned only inside the PLC-time window.
+    assert abs(max(poisoned) - (-1.18)) <= 1e-4
+    assert all(abs(v - (-1.2)) <= 1e-4 for v in clean)

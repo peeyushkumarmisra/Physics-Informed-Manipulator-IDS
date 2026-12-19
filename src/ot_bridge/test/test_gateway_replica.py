@@ -10,7 +10,13 @@ import numpy as np
 from ids_experiments.sequencer import shuttle_program
 from ot_bridge.ids_replica import ReplicaCore
 from ot_bridge.modbus_io import LocalStore
-from ot_bridge.modbus_map import COIL_SAFE_STOP, COMMAND_REGISTERS, poison_registers
+from ot_bridge.modbus_map import (
+    COIL_SAFE_STOP,
+    COMMAND_REGISTERS,
+    poison_registers,
+    REG_RUN,
+    REG_RUN_REQUEST,
+)
 from ot_bridge.robot_gateway import GatewayCore
 from ot_bridge.soft_plc import PlcCore
 
@@ -33,22 +39,35 @@ def _program():
     return shuttle_program(station(1), station(2), 5.0, 4.0, 2.0, 0.5, ((0.0, 0.5), (-0.5, 0.0)))
 
 
+def _mirror(src, dst):
+    """Purpose: Copies the command block and the safe-stop coil from one store to another."""
+    dst.write_holding(0, src.read_holding(0, COMMAND_REGISTERS))
+    dst.write_coil(COIL_SAFE_STOP, src.read_coil(COIL_SAFE_STOP))
+
+
 def test_gateway_and_replica_agree_without_an_attack():
-    """Purpose: Checks gateway and replica agree without an attack."""
+    """Purpose: Checks gateway and replica agree without an attack, scan by scan of one run."""
     truth, control = LocalStore(), LocalStore()
     plc = PlcCore(START, _program(), passes=1)
     gateway, replica = GatewayCore(START), ReplicaCore(START)
+    run = gateway.request_run(truth)
     worst = 0.0
-    for k in range(5500):
-        t = k * 0.01
+    samples = 0
+    for _ in range(5500):
         plc.scan(truth)
-        control.write_holding(0, truth.read_holding(0, COMMAND_REGISTERS))
-        control.write_coil(COIL_SAFE_STOP, truth.read_coil(COIL_SAFE_STOP))
-        g = gateway.tick(t, control)
-        r = replica.tick(t, truth)
-        worst = max(worst, float(np.abs(g["position"] - r["position"]).max()))
+        _mirror(truth, control)
+        g = gateway.tick(control)
+        r = replica.tick(truth)
+        if g is None or r is None:
+            continue
+        samples += 1
+        worst = max(worst, float(np.abs(g.sample.position - r.position).max()))
+        assert g.sample.seq == r.seq
+    # CONTRACT
+    assert run == 1
     # NEGATIVE SPACE
     assert worst == 0.0
+    assert samples > 5000
 
 
 def test_setpoint_mitm_diverges_only_on_the_attacked_joint():
@@ -56,19 +75,22 @@ def test_setpoint_mitm_diverges_only_on_the_attacked_joint():
     truth, control = LocalStore(), LocalStore()
     plc = PlcCore(START, _program(), passes=1)
     gateway, replica = GatewayCore(START), ReplicaCore(START)
+    gateway.request_run(truth)
     joint, gamma = 3, 0.02
     diffs = []
     for k in range(5500):
-        t = k * 0.01
         plc.scan(truth)
         registers = truth.read_holding(0, COMMAND_REGISTERS)
         if 1500 <= k < 3000:
             registers = poison_registers(registers, joint, gamma)
         control.write_holding(0, registers)
-        g = gateway.tick(t, control)
-        r = replica.tick(t, truth)
+        control.write_coil(COIL_SAFE_STOP, truth.read_coil(COIL_SAFE_STOP))
+        g = gateway.tick(control)
+        r = replica.tick(truth)
+        if g is None or r is None:
+            continue
         if 1500 <= k < 3000:
-            diffs.append(g["position"] - r["position"])
+            diffs.append(g.sample.position - r.position)
     diffs = np.array(diffs)
     # NEGATIVE SPACE
     assert abs(np.abs(diffs[:, joint]).max() - gamma) < 1e-4
@@ -77,10 +99,44 @@ def test_setpoint_mitm_diverges_only_on_the_attacked_joint():
 
 
 def test_gateway_reports_safe_stop_from_the_coil():
-    """Purpose: Checks gateway reports safe stop from the coil."""
+    """Purpose: Checks gateway holds and reports safe stop from the coil."""
     store = LocalStore()
+    gateway = GatewayCore(START)
+    gateway.request_run(store)
     PlcCore(START, _program(), passes=1).scan(store)
     store.write_coil(COIL_SAFE_STOP, True)
-    out = GatewayCore(START).tick(0.0, store)
+    out = gateway.tick(store)
     # NEGATIVE SPACE
-    assert out["safe_stop"]
+    assert out is not None and out.safe_stop
+    # NEGATIVE SPACE
+    assert np.allclose(out.sample.velocity, 0.0) and np.allclose(out.sample.acceleration, 0.0)
+
+
+def test_gateway_requests_a_new_run_id_each_time():
+    """Purpose: Checks the gateway asks for a run id the PLC has not just echoed."""
+    store = LocalStore()
+    gateway = GatewayCore(START)
+    first = gateway.request_run(store)
+    store.write_holding(REG_RUN, [first])
+    second = gateway.request_run(store)
+    # CONTRACT
+    assert first == 1 and second == 2
+    assert store.read_holding(REG_RUN_REQUEST, 1)[0] == 2
+
+
+def test_gateway_re_seats_the_part_once_per_cycle():
+    """Purpose: Checks the gateway raises a seat request each time the PLC's seat count rises."""
+    truth = LocalStore()
+    gateway = GatewayCore(START, places=((0.0, 0.5), (-0.5, 0.0)))
+    plc = PlcCore(START, _program(), passes=1)
+    gateway.request_run(truth)
+    seated = []
+    for _ in range(5500):
+        plc.scan(truth)
+        out = gateway.tick(truth)
+        if out is None:
+            continue
+        if out.seat is not None:
+            seated.append(out.seat)
+    # CONTRACT: one cycle seats twice, at each place in turn.
+    assert seated == [(0.0, 0.5), (-0.5, 0.0)]

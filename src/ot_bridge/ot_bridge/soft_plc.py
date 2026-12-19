@@ -1,11 +1,13 @@
 """
 soft_plc.py
 What:  The Python soft PLC: builds the shuttle program from teach points, runs one scan per period
-       against the Modbus map (pausing on the IDS alarm coil and raising safe stop) and serves the
-       map over Modbus TCP.
+       against the Modbus map (starting a run on request, pausing on the IDS alarm coil and raising
+       safe stop) and serves the map over Modbus TCP.
 Core:  build_program, PlcCore.scan
 Shell: stations_from_urdf, run_server
 """
+
+from dataclasses import replace
 
 import numpy as np
 
@@ -13,7 +15,14 @@ from ids_experiments.kinematics import Kinematics, station_targets
 from ids_experiments.sequencer import shuttle_program
 from ids_experiments.trajectory import move_duration
 from ot_bridge.modbus_io import write_command
-from ot_bridge.modbus_map import CellCommand, COIL_IDS_ALARM, COIL_SAFE_STOP, KIND_DWELL
+from ot_bridge.modbus_map import (
+    CellCommand,
+    COIL_IDS_ALARM,
+    COIL_RUN,
+    COIL_SAFE_STOP,
+    KIND_IDLE,
+    REG_RUN_REQUEST,
+)
 from ot_bridge.soft_sequencer import SoftSequencer
 from testbed_params import load
 
@@ -80,11 +89,14 @@ def stations_from_urdf(urdf, start, source, destination, hover_height, grab_heig
 
 
 class PlcCore:
-    """One PLC: the sequencer plus the pause-on-alarm and safe-stop logic of the ST program."""
+    """
+    One PLC: the sequencer plus the run handshake, pause-on-alarm and safe-stop logic of the ST
+    program.
+    """
 
     def __init__(self, start, program, passes=0, scan_period=CELL.scan_period_s):
         """
-        Purpose:    Starts the sequencer at a pose.
+        Purpose:    Sets the start pose and the program; the PLC idles until a run is requested.
         Input:      start (7,) float rad; program list of steps; passes int, 0 for endless;
                     scan_period float s.
         Output:     None.
@@ -92,13 +104,26 @@ class PlcCore:
         Hazards:    None.
         """
         self._start = np.asarray(start, dtype=float).copy()
-        self._sequencer = SoftSequencer(start, program, passes=passes)
+        self._program = list(program)
+        self._passes = passes
         self._dt = scan_period
+        self._run_request = 0
+        self._running = False
+        self._paused = False
+        self._restart()
+
+    def _restart(self):
+        """
+        Purpose:    Puts the program back at its first step, at the start pose.
+        Input:      None.
+        Output:     None.
+        Complexity: O(steps).
+        Hazards:    None.
+        """
+        self._sequencer = SoftSequencer(self._start, self._program, passes=self._passes)
         self._clock = 0.0
         self._scan_seq = 0
-        self._paused = False
-        self._gripper = 0
-        self._last = CellCommand(step=0, kind=KIND_DWELL, q_target=self._start.copy())
+        self._last = CellCommand(step=0, kind=KIND_IDLE, q_target=self._start.copy())
 
     @property
     def paused(self):
@@ -110,6 +135,17 @@ class PlcCore:
         Hazards:    None.
         """
         return self._paused
+
+    @property
+    def running(self):
+        """
+        Purpose:    Tells whether a run is in progress.
+        Input:      None.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
+        return self._running
 
     @property
     def clock(self):
@@ -135,38 +171,36 @@ class PlcCore:
 
     def scan(self, store):
         """
-        Purpose:    One scan: on alarm hold the last target and raise safe stop, otherwise advance
-                    the program; then write the command block.
+        Purpose:    One scan: a new run request restarts the program and clears the alarm coil;
+                    on alarm the PLC repeats its last command and raises safe stop; otherwise a
+                    running program advances. Then it writes the command block and the run coil.
         Input:      store register store.
         Output:     CellCommand written.
         Complexity: O(dof) plus Modbus transfers.
         Hazards:    Program time does not advance while paused, so the program resumes where it
                     stopped.
         """
+        request = store.read_holding(REG_RUN_REQUEST, 1)[0]
+        if request != self._run_request:
+            self._run_request = request
+            self._running = request != 0
+            self._restart()
+            store.write_coil(COIL_IDS_ALARM, False)
         self._scan_seq = (self._scan_seq + 1) & MODBUS.u16_max
         alarm = store.read_coil(COIL_IDS_ALARM)
+        self._paused = alarm
         if alarm:
-            self._paused = True
-            command = CellCommand(
-                seq=self._scan_seq,
-                step=self._last.step,
-                kind=KIND_DWELL,
-                duration_ms=0,
-                context=self._last.context,
-                gripper=self._gripper,
-                passes=self._sequencer.completed_passes,
-                finished=int(self._sequencer.finished),
-                q_target=np.asarray(self._last.q_target, dtype=float).copy(),
-            )
-            store.write_coil(COIL_SAFE_STOP, True)
-        else:
-            self._paused = False
+            command = replace(self._last)
+        elif self._running:
             self._clock += self._dt
             command, _seat = self._sequencer.scan(self._clock)
-            command.seq = self._scan_seq
-            self._gripper = command.gripper
             self._last = command
-            store.write_coil(COIL_SAFE_STOP, False)
+        else:
+            command = replace(self._last)
+        command.seq = self._scan_seq
+        command.run = self._run_request
+        store.write_coil(COIL_SAFE_STOP, alarm)
+        store.write_coil(COIL_RUN, self._running)
         write_command(store, command)
         return command
 
@@ -187,7 +221,6 @@ def run_server(core, host="0.0.0.0", port=MODBUS.port, scan_period=CELL.scan_per
 
     context = new_context()
     store = ContextStore(context)
-    store.write_coil(0, True)
     try:
         server_context = ModbusServerContext(slaves=context, single=True)
     except TypeError:

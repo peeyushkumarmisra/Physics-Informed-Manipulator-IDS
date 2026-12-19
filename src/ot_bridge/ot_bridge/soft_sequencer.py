@@ -1,7 +1,7 @@
 """
 soft_sequencer.py
 What:  The PLC sequencer in Python: plays the program as discrete CellCommands (move, dwell, idle)
-       with gripper and context bits, as the ST program does.
+       with gripper and context bits, the step clock and the seat count, as the ST program does.
 Core:  SoftSequencer.scan, SoftSequencer._advance
 Shell: none
 """
@@ -39,6 +39,7 @@ class SoftSequencer:
         self._started_at = None
         self._context = 0
         self._gripper = 0
+        self._seats = 0
         self._seq = 0
         self._finished = not self._program
 
@@ -76,6 +77,7 @@ class SoftSequencer:
         kind = KIND_IDLE
         target = self._hold.copy()
         duration_ms = 0
+        elapsed_ms = 0
         seat = None
         if not self._finished:
             step = self._program[self._index]
@@ -89,6 +91,7 @@ class SoftSequencer:
                         self._gripper = 0
                     elif step.name == "seat":
                         seat = step.args
+                        self._seats += 1
                 elif isinstance(step, SetContext):
                     self._context = int(step.context)
             elapsed = t - self._started_at
@@ -97,12 +100,14 @@ class SoftSequencer:
                 kind = KIND_MOVE
                 target = np.asarray(step.target, dtype=float)
                 duration_ms = int(round(step.duration * UNITS.ms_per_s))
+                elapsed_ms = int(round(elapsed * UNITS.ms_per_s))
                 done = elapsed >= step.duration - NUMERICS.eps
                 if done:
                     self._hold = target.copy()
             elif isinstance(step, Dwell):
                 kind = KIND_DWELL
                 target = self._hold.copy()
+                elapsed_ms = int(round(elapsed * UNITS.ms_per_s))
                 done = elapsed >= step.duration - NUMERICS.eps
             if done:
                 self._advance()
@@ -115,6 +120,8 @@ class SoftSequencer:
             gripper=self._gripper,
             passes=self._completed,
             finished=int(self._finished),
+            elapsed_ms=elapsed_ms,
+            seats=self._seats,
             q_target=target,
         )
         self._seq += 1

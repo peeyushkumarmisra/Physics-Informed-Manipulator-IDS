@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ids_attacks.library import AttackSchedule, DOF, Truth
-from ot_bridge.modbus_map import CellCommand, REG_CONTEXT
+from ot_bridge.modbus_map import CellCommand, REG_CONTEXT, REG_RUN, REG_SEQ
 from testbed_params import load
 
 PARAMS = load("ot_bridge", "modbus_attacks")
@@ -105,6 +105,18 @@ class ModbusAttacker:
         self._record = []
         self._record_window = (block.start - block.period, block.start) if block else None
 
+    def reset(self):
+        """
+        Purpose:    Forgets the freeze and replay state for a new PLC run, so an attack keyed to
+                    run time starts afresh.
+        Input:      None.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
+        self._frozen = None
+        self._record = []
+
     def transform(self, t, registers):
         """
         Purpose:    Gives the registers to forward at time t and their ground truth.
@@ -141,7 +153,7 @@ class ModbusAttacker:
         if self._block.kind == "freeze":
             if self._frozen is None:
                 self._frozen = list(registers)
-            return list(self._frozen), _block_truth(self._block)
+            return self._heartbeat(self._frozen, registers), _block_truth(self._block)
         if self._block.kind == "replay" and self._record:
             tau = t - self._block.start
             period = max(self._block.period, NUMERICS.eps)
@@ -153,8 +165,24 @@ class ModbusAttacker:
                     chosen = regs
                 else:
                     break
-            return list(chosen), _block_truth(self._block)
-        return registers, _block_truth(self._block)
+            return self._heartbeat(chosen, registers), _block_truth(self._block)
+        return list(registers), _block_truth(self._block)
+
+    @staticmethod
+    def _heartbeat(held, live):
+        """
+        Purpose:    Copies the frozen or replayed block but keeps the live scan counter and run id,
+                    so a watcher of the raw stream still sees it advance and the robot does not
+                    stall on a repeated sequence number.
+        Input:      held list of int, the block to forward; live sequence of int, this scan.
+        Output:     list of int.
+        Complexity: O(registers).
+        Hazards:    None.
+        """
+        out = list(held)
+        out[REG_SEQ] = live[REG_SEQ]
+        out[REG_RUN] = live[REG_RUN]
+        return out
 
 
 def attacker_from_scenario(scenario):
@@ -180,6 +208,6 @@ def attacker_from_scenario(scenario):
                 kind.split("_", 1)[1],
                 spec["start"],
                 spec["duration"],
-                spec.get("period", 1.0),
+                spec.get("period", PARAMS.block_period_s),
             )
     return ModbusAttacker(schedule=schedule, payload=payload, block=block)

@@ -1,8 +1,8 @@
 """
 modbus_map.py
 What:  The Modbus register map shared by the PLC program, the robot gateway, the soft PLC, the IDS
-       replica and the attacker: command and status registers, coils, and joint angles as 16-bit
-       counts (q_counts = (q + offset) * scale).
+       replica and the attacker: command and status registers, the run handshake, coils, and joint
+       angles as 16-bit counts (q_counts = (q + offset) * scale).
 Core:  _clip_u16, encode_angle, decode_angle, CellCommand, poison_registers
 Shell: none
 """
@@ -33,8 +33,12 @@ REG_CONTEXT = PARAMS.reg_context
 REG_GRIPPER = PARAMS.reg_gripper
 REG_PASSES = PARAMS.reg_passes
 REG_FINISHED = PARAMS.reg_finished
+REG_ELAPSED_MS = PARAMS.reg_elapsed_ms
+REG_SEATS = PARAMS.reg_seats
 REG_QTARGET = PARAMS.reg_qtarget
-COMMAND_REGISTERS = REG_QTARGET + DOF
+REG_RUN = PARAMS.reg_run
+REG_RUN_REQUEST = PARAMS.reg_run_request
+COMMAND_REGISTERS = REG_RUN + 1
 
 COIL_RUN = PARAMS.coil_run
 COIL_IDS_ALARM = PARAMS.coil_ids_alarm
@@ -88,7 +92,8 @@ def decode_angle(reg):
 class CellCommand:
     """
     One command block as the PLC writes it: sequence, step, kind, duration, context, gripper,
-    passes, finished and the joint target.
+    passes, finished, program time in the step, seat count, the joint target and the run being
+    executed.
     """
 
     seq: int = 0
@@ -99,7 +104,10 @@ class CellCommand:
     gripper: int = 0
     passes: int = 0
     finished: int = 0
+    elapsed_ms: int = 0
+    seats: int = 0
     q_target: np.ndarray = field(default_factory=lambda: np.zeros(DOF))
+    run: int = 0
 
     def to_registers(self):
         """
@@ -107,7 +115,7 @@ class CellCommand:
         Input:      None.
         Output:     list of int, COMMAND_REGISTERS long.
         Complexity: O(dof).
-        Hazards:    The move duration is capped at the largest encodable value.
+        Hazards:    The move duration and the step time are capped at the largest encodable values.
         """
         regs = [0] * COMMAND_REGISTERS
         regs[REG_SEQ] = _clip_u16(self.seq)
@@ -118,9 +126,12 @@ class CellCommand:
         regs[REG_GRIPPER] = _clip_u16(self.gripper)
         regs[REG_PASSES] = _clip_u16(self.passes)
         regs[REG_FINISHED] = _clip_u16(self.finished)
+        regs[REG_ELAPSED_MS] = _clip_u16(min(self.elapsed_ms, MODBUS.u16_max))
+        regs[REG_SEATS] = _clip_u16(self.seats)
         target = np.asarray(self.q_target, dtype=float)
         for j in range(DOF):
             regs[REG_QTARGET + j] = encode_angle(target[j])
+        regs[REG_RUN] = _clip_u16(self.run)
         return regs
 
     @classmethod
@@ -142,7 +153,10 @@ class CellCommand:
             gripper=regs[REG_GRIPPER],
             passes=regs[REG_PASSES],
             finished=regs[REG_FINISHED],
+            elapsed_ms=regs[REG_ELAPSED_MS],
+            seats=regs[REG_SEATS],
             q_target=target,
+            run=regs[REG_RUN],
         )
 
 
