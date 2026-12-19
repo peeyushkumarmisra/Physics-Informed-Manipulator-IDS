@@ -21,7 +21,10 @@ from testbed_params import load
 PARAMS = load("ids_bringup", "cell_agent")
 
 ENCLAVES = {"stolen": "/attacker/implant", "forged": "/attacker/forged"}
-EXECUTABLES = {"mitm": "mitm", "rogue": "rogue", "spoof": "joint_states_spoof"}
+# The MitM is now the Modbus proxy in ot_bridge; the rogue and spoof DDS nodes are unchanged.
+ATTACKER_PACKAGE = {"mitm": "ot_bridge", "rogue": "ids_experiments", "spoof": "ids_experiments"}
+EXECUTABLES = {"mitm": "attacker_proxy", "rogue": "rogue", "spoof": "joint_states_spoof"}
+DIRECT_PLC_HOST = "10.203.10.20"
 
 
 # TYPED
@@ -71,28 +74,14 @@ def _ros_run(package, executable, params):
 
 def plc_processes(run, reports):
     """
-    Purpose:    Plans the PLC planner process for a run.
-    Input:      run dict from run.yaml; reports str folder (unused here).
-    Output:     list of Process.
+    Purpose:    The PLC role runs no ROS process on the OT network. OpenPLC is its own container,
+                and the robot gateway and IDS replica start with their own containers.
+    Input:      run dict from run.yaml; reports str folder (both unused).
+    Output:     empty list.
     Complexity: O(1).
-    Hazards:    KeyError or ValueError for a malformed run file.
+    Hazards:    None.
     """
-    plc = run["roles"]["plc"]
-    return [
-        Process(
-            "plc_planner",
-            _ros_run(
-                "ids_experiments",
-                "plc_planner",
-                {
-                    "use_sim_time": True,
-                    "cycles": int(plc["cycles"]),
-                    "payload_mass": float(plc["payload_mass"]),
-                    "mirror_domain": int(plc["mirror_domain"]),
-                },
-            ),
-        )
-    ]
+    return []
 
 
 def attacker_processes(run, reports):
@@ -111,11 +100,26 @@ def attacker_processes(run, reports):
         raise ValueError(f"unknown attacker role {role}")
     scenario_file = os.path.join(reports, "attacker_scenario.yaml")
     write_yaml(scenario_file, run["scenario"])
-    params = {"scenario_file": scenario_file, "report_file": os.path.join(reports, f"{role}.yaml")}
     if role == "mitm":
-        params["use_sim_time"] = True
+        # The Modbus proxy sits between the PLC and the robot gateway, times its attacks by the
+        # PLC run clock and stamps its truth on sim time.
+        params = {
+            "scenario_file": scenario_file,
+            "plc_host": DIRECT_PLC_HOST,
+            "mode": spec.get("mode", "redirect"),
+        }
+    else:
+        # The rogue and spoof DDS nodes inject on the control-path reference the robot now uses.
+        params = {
+            "scenario_file": scenario_file,
+            "report_file": os.path.join(reports, f"{role}.yaml"),
+        }
+        if role == "rogue":
+            params["listen_topic"] = "/robot/reference"
+            params["target_topic"] = "/robot/reference"
     env, unset = credentials_env(spec["credentials"])
-    return [Process(role, _ros_run("ids_experiments", EXECUTABLES[role], params), env, unset)]
+    command = _ros_run(ATTACKER_PACKAGE[role], EXECUTABLES[role], params)
+    return [Process(role, command, env, unset)]
 
 
 PLANS = {"plc": plc_processes, "attacker": attacker_processes}

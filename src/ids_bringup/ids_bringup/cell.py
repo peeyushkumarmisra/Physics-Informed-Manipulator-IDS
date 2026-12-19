@@ -79,16 +79,17 @@ def attacker_of(scenario):
 
 def wiring(scenario, halt_on_alarm=False):
     """
-    Purpose:    Decides which topics the IDS and the robot use for a scenario: the MitM moves the
-                trusted reference, the torque cover moves the measurement.
+    Purpose:    Decides which topics the robot controller and the IDS use for a scenario. On the OT
+                network the robot gateway always publishes the control-path reference the
+                controller follows; the IDS always compares against the trusted replica reference,
+                so only the measurement (torque cover) still moves per scenario.
     Input:      scenario dict; halt_on_alarm bool.
     Output:     dict with reference_topic, measurement_topic (or None) and halt_on_alarm.
     Complexity: O(1).
     Hazards:    None.
     """
-    on_path = attacker_of(scenario)["role"] == "mitm"
     return {
-        "reference_topic": ROBOT_REFERENCE if on_path else PLC_REFERENCE,
+        "reference_topic": ROBOT_REFERENCE,
         "measurement_topic": COVERED_MEASUREMENT if scenario.get("cover_torque") else None,
         "halt_on_alarm": bool(halt_on_alarm or scenario.get("halt_on_alarm", False)),
     }
@@ -115,13 +116,15 @@ def roles_for(scenario, mirror_domain=MONITOR_DOMAIN):
 
 def required_roles(scenario):
     """
-    Purpose:    Lists the agents a scenario needs.
+    Purpose:    Lists the cell agents a scenario needs. The PLC is the standalone OpenPLC container
+                and the robot gateway and IDS replica start with their own containers, so only an
+                on-path attacker needs a cell agent.
     Input:      scenario dict.
     Output:     list of str.
     Complexity: O(1).
     Hazards:    None.
     """
-    return ["plc"] + (["attacker"] if attacker_of(scenario)["role"] != "none" else [])
+    return ["attacker"] if attacker_of(scenario)["role"] != "none" else []
 
 
 def run_path(cell_dir):

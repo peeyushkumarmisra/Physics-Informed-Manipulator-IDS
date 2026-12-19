@@ -2,6 +2,9 @@
 
 monitor_domain: 20
 routes:
+    # The sim clock must reach the monitor domain so the IDS nodes and the trajectory-generator
+    # replica run on simulation time.
+    - {topic: /clock, type: rosgraph_msgs/msg/Clock, to: monitor, latched: true}
     - {topic: /robot/measurement, type: ids_interfaces/msg/JointMeasurement, to: monitor}
     - {topic: /robot_description, type: std_msgs/msg/String, to: monitor, latched: true}
     - {topic: /ids/status, type: ids_interfaces/msg/IdsStatus, to: cell}

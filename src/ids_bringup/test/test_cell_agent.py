@@ -43,20 +43,10 @@ def params(command):
     return dict(command[i + 1].split(":=", 1) for i, a in enumerate(command) if a == "-p")
 
 
-def test_plc_runs_the_planner_with_the_mirror(tmp_path):
-    """Purpose: Checks plc runs the planner with the mirror."""
-    [p] = plc_processes(run_for("nominal"), str(tmp_path))
+def test_plc_runs_nothing_on_the_ot_network(tmp_path):
+    """Purpose: Checks the PLC role starts no ROS process (OpenPLC is a standalone container)."""
     # NEGATIVE SPACE
-    assert p.command[:4] == ["ros2", "run", "ids_experiments", "plc_planner"]
-    # NEGATIVE SPACE
-    assert params(p.command) == {
-        "use_sim_time": "true",
-        "cycles": "0",
-        "payload_mass": "5.0",
-        "mirror_domain": "20",
-    }
-    # NEGATIVE SPACE
-    assert p.env == {} and p.unset == ()
+    assert plc_processes(run_for("nominal"), str(tmp_path)) == []
 
 
 @pytest.mark.parametrize(
@@ -73,18 +63,30 @@ def test_attacker_runs_the_scenario_role_with_its_credentials(
 ):
     """Purpose: Checks attacker runs the scenario role with its credentials."""
     [p] = attacker_processes(run_for(name), str(tmp_path))
-    # NEGATIVE SPACE
-    assert p.command[:4] == ["ros2", "run", "ids_experiments", executable]
     values = params(p.command)
     with open(values["scenario_file"]) as f:
         # NEGATIVE SPACE
         assert yaml.safe_load(f)["name"] == name
-    # NEGATIVE SPACE
-    assert values["report_file"] == os.path.join(str(tmp_path), f"{p.name}.yaml")
-    # NEGATIVE SPACE
-    assert ("use_sim_time" in values) == (executable == "mitm")
+    if name == "step_a4":
+        # NEGATIVE SPACE: the MitM is the Modbus proxy, pointed at the real PLC.
+        assert p.command[:4] == ["ros2", "run", "ot_bridge", "attacker_proxy"]
+        assert values["plc_host"] == "10.203.10.20" and values["mode"] == "redirect"
+        assert "report_file" not in values
+    else:
+        # NEGATIVE SPACE: the rogue and spoof DDS nodes keep their report file.
+        assert p.command[:4] == ["ros2", "run", "ids_experiments", executable]
+        assert values["report_file"] == os.path.join(str(tmp_path), f"{p.name}.yaml")
     # NEGATIVE SPACE
     assert (p.env, p.unset) == credentials_env(credentials)
+
+
+def test_rogue_injects_on_the_control_path_reference(tmp_path):
+    """Purpose: Checks the rogue node targets the gateway's control-path reference."""
+    [p] = attacker_processes(run_for("rogue_nocred"), str(tmp_path))
+    values = params(p.command)
+    # NEGATIVE SPACE
+    assert values["listen_topic"] == "/robot/reference"
+    assert values["target_topic"] == "/robot/reference"
 
 
 def test_no_attacker_means_no_process(tmp_path):
@@ -219,11 +221,11 @@ def test_agent_follows_the_run_file(tmp_path):
 def test_a_new_run_replaces_the_old_one(tmp_path):
     """Purpose: Checks a new run replaces the old one."""
     world = World()
-    a = agent(tmp_path, "plc", world)
-    nominal = resolve(CAMPAIGN, "nominal", 1)
-    cell.publish_run(str(tmp_path), "r1", nominal, cell.roles_for(nominal))
+    a = agent(tmp_path, "attacker", world)
+    rogue = resolve(CAMPAIGN, "rogue_nocred", 1)
+    cell.publish_run(str(tmp_path), "r1", rogue, cell.roles_for(rogue))
     a.step()
-    cell.publish_run(str(tmp_path), "r2", nominal, cell.roles_for(nominal))
+    cell.publish_run(str(tmp_path), "r2", rogue, cell.roles_for(rogue))
     a.step()
     # NEGATIVE SPACE
     assert a.current == "r2" and len(world.procs) == 2
@@ -238,9 +240,9 @@ def test_a_new_run_replaces_the_old_one(tmp_path):
 def test_stop_escalates_when_a_process_ignores_sigint(tmp_path, stubborn, expected):
     """Purpose: Checks stop escalates when a process ignores sigint."""
     world = World(stubborn=stubborn)
-    a = agent(tmp_path, "plc", world, stop_timeout=1.0)
-    nominal = resolve(CAMPAIGN, "nominal", 1)
-    cell.publish_run(str(tmp_path), "r1", nominal, cell.roles_for(nominal))
+    a = agent(tmp_path, "attacker", world, stop_timeout=1.0)
+    rogue = resolve(CAMPAIGN, "rogue_nocred", 1)
+    cell.publish_run(str(tmp_path), "r1", rogue, cell.roles_for(rogue))
     a.step()
     a.stop()
     # NEGATIVE SPACE
@@ -252,16 +254,16 @@ def test_stop_escalates_when_a_process_ignores_sigint(tmp_path, stubborn, expect
 def test_exits_are_logged_once_and_bad_runs_start_nothing(tmp_path):
     """Purpose: Checks exits are logged once and bad runs start nothing."""
     world = World()
-    a = agent(tmp_path, "plc", world)
-    nominal = resolve(CAMPAIGN, "nominal", 1)
-    cell.publish_run(str(tmp_path), "r1", nominal, cell.roles_for(nominal))
+    a = agent(tmp_path, "attacker", world)
+    rogue = resolve(CAMPAIGN, "rogue_nocred", 1)
+    cell.publish_run(str(tmp_path), "r1", rogue, cell.roles_for(rogue))
     a.step()
     world.procs[0].returncode = 1
     a.step()
     a.step()
     # NEGATIVE SPACE
     assert sum("exited with 1" in line for line in world.lines) == 1
-    cell.publish_run(str(tmp_path), "r2", nominal, {"plc": {}})
+    cell.publish_run(str(tmp_path), "r2", rogue, {"attacker": {}})
     a.step()
     # NEGATIVE SPACE
     assert a.current == "r2" and len(world.procs) == 1

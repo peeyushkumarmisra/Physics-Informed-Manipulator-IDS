@@ -48,10 +48,10 @@ def test_roles_carry_the_planner_settings_and_the_mirror_domain(campaign):
     }
     # NEGATIVE SPACE
     assert cell.roles_for(resolve(campaign, "nominal", 1), 21)["plc"]["mirror_domain"] == 21
+    # NEGATIVE SPACE: the PLC is standalone, so only an on-path attacker needs a cell agent.
+    assert cell.required_roles(resolve(campaign, "nominal", 1)) == []
     # NEGATIVE SPACE
-    assert cell.required_roles(resolve(campaign, "nominal", 1)) == ["plc"]
-    # NEGATIVE SPACE
-    assert cell.required_roles(resolve(campaign, "rogue_nocred", 1)) == ["plc", "attacker"]
+    assert cell.required_roles(resolve(campaign, "rogue_nocred", 1)) == ["attacker"]
 
 
 def test_wiring(campaign):
@@ -65,10 +65,10 @@ def test_wiring(campaign):
     }
     # NEGATIVE SPACE
     assert cell.wiring(resolve(campaign, "nominal", 1), halt_on_alarm=True)["halt_on_alarm"]
-    # NEGATIVE SPACE
+    # NEGATIVE SPACE: the robot controller always follows the gateway's control-path reference.
     assert (
         cell.wiring(resolve(campaign, "joint_states_spoof", 1))["reference_topic"]
-        == "/plc/reference"
+        == "/robot/reference"
     )
 
 
@@ -113,20 +113,19 @@ def test_heartbeats_decide_which_agents_are_missing(tmp_path, campaign):
     """Purpose: Checks heartbeats decide which agents are missing."""
     d = str(tmp_path)
     attack = resolve(campaign, "step_a4", 1)
-    # NEGATIVE SPACE
-    assert cell.missing_agents(d, attack, now=1000.0) == ["plc", "attacker"]
-    cell.write_heartbeat(d, "plc", None, 42, now=998.0)
-    # NEGATIVE SPACE
+    # NEGATIVE SPACE: step_a4 is an on-path MitM, so it needs the attacker agent.
     assert cell.missing_agents(d, attack, now=1000.0) == ["attacker"]
-    cell.write_heartbeat(d, "attacker", "r1", 43, now=990.0)
-    # NEGATIVE SPACE
-    assert cell.missing_agents(d, attack, now=1000.0) == ["attacker"]
-    # NEGATIVE SPACE
+    # NEGATIVE SPACE: a nominal run needs no cell agent at all.
     assert cell.missing_agents(d, resolve(campaign, "nominal", 1), now=1000.0) == []
+    cell.write_heartbeat(d, "attacker", "r1", 43, now=998.0)
+    # NEGATIVE SPACE: a fresh heartbeat clears it.
+    assert cell.missing_agents(d, attack, now=1000.0) == []
+    # NEGATIVE SPACE: a stale heartbeat counts as missing.
+    assert cell.missing_agents(d, attack, now=1010.0) == ["attacker"]
     # NEGATIVE SPACE
-    assert cell.agent_age(d, "plc", now=1000.0) == pytest.approx(2.0)
+    assert cell.agent_age(d, "attacker", now=1000.0) == pytest.approx(2.0)
     with open(cell.heartbeat_path(d, "attacker")) as f:
         # NEGATIVE SPACE
-        assert yaml.safe_load(f) == {"role": "attacker", "pid": 43, "run_id": "r1", "time": 990.0}
+        assert yaml.safe_load(f) == {"role": "attacker", "pid": 43, "run_id": "r1", "time": 998.0}
     # NEGATIVE SPACE
     assert cell.report_dir(d, "r1") == os.path.join(d, "reports", "r1")

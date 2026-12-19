@@ -154,24 +154,22 @@ def test_covered_runs_move_the_controller_measurements_behind_the_mitm(tmp_path,
 
 
 @pytest.mark.parametrize(
-    "change,topic,halt",
+    "change,halt",
     [
-        ({}, "/robot/reference", False),
-        ({"attacks": []}, "/plc/reference", False),
-        ({"attacker": {"role": "rogue", "credentials": "none"}}, "/plc/reference", False),
-        ({"attacker": {"role": "spoof"}}, "/plc/reference", False),
-        ({"halt_on_alarm": True}, "/robot/reference", True),
+        ({}, False),
+        ({"attacks": []}, False),
+        ({"attacker": {"role": "rogue", "credentials": "none"}}, False),
+        ({"attacker": {"role": "spoof"}}, False),
+        ({"halt_on_alarm": True}, True),
     ],
 )
-def test_the_robot_listens_through_the_implant_only_when_on_path(
-    tmp_path, template, change, topic, halt
-):
-    """Purpose: Checks the robot listens through the implant only when on path."""
+def test_the_controller_always_follows_the_gateway_reference(tmp_path, template, change, halt):
+    """Purpose: Checks the controller follows the gateway's control-path reference every run."""
     files = prepare_run(str(tmp_path / "runs"), dict(SCENARIO, **change), template, False, NOW)
     with open(files.controllers_file) as f:
         params = yaml.safe_load(f)["reference_tracking_controller"]["ros__parameters"]
-    # NEGATIVE SPACE
-    assert params["reference_topic"] == topic and params["halt_on_alarm"] is halt
+    # NEGATIVE SPACE: the gateway's /robot/reference is the only control-path stream now.
+    assert params["reference_topic"] == "/robot/reference" and params["halt_on_alarm"] is halt
     # NEGATIVE SPACE
     assert "measurement_topic" not in params
 

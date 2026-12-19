@@ -57,6 +57,25 @@ def _nodes(context):
                 emulate_tty=True,
             )
         )
+    # The trajectory-generator replica rebuilds the trusted reference from the PLC monitor mirror
+    # and writes the IDS alarm coil; it is not started in calibrate mode.
+    if _truthy(LaunchConfiguration("replica").perform(context)) and mode != "calibrate":
+        nodes.append(
+            Node(
+                package="ot_bridge",
+                executable="ids_replica",
+                name="ids_replica",
+                parameters=[
+                    {
+                        "use_sim_time": True,
+                        "plc_host": LaunchConfiguration("plc_host").perform(context),
+                        "write_alarm_coil": True,
+                    }
+                ],
+                output="screen",
+                emulate_tty=True,
+            )
+        )
     return nodes
 
 
@@ -74,6 +93,8 @@ def generate_launch_description():
                 "run_mode", default_value="armed", choices=["armed", "calibrate"]
             ),
             DeclareLaunchArgument("thesis", default_value="true"),
+            DeclareLaunchArgument("replica", default_value="true"),
+            DeclareLaunchArgument("plc_host", default_value="10.203.20.20"),
             OpaqueFunction(function=_nodes),
         ]
     )

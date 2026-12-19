@@ -127,6 +127,26 @@ def _run(context):
         output="screen",
         emulate_tty=True,
     )
+    attacker_role = roles["attacker"]["role"]
+    # The robot gateway reaches the PLC directly, unless an on-path MitM redirects it through the
+    # attacker's proxy. It self-gates on the sim clock and the gripper, so it can start now.
+    proxy_host = os.environ.get("PLC_HOST", "10.203.10.66")
+    plc_host = proxy_host if attacker_role == "mitm" else "10.203.10.20"
+    gateway = Node(
+        package="ot_bridge",
+        executable="robot_gateway",
+        name="robot_gateway",
+        parameters=[
+            {
+                "use_sim_time": True,
+                "plc_host": plc_host,
+                "payload_mass": float(planner["payload_mass"]),
+                "seat_parts": bool(planner.get("seat_parts", True)),
+            }
+        ],
+        output="screen",
+        emulate_tty=True,
+    )
     supervisor = Node(
         package="ids_bringup",
         executable="run_supervisor",
@@ -158,11 +178,12 @@ def _run(context):
     return [
         LogInfo(msg=f"run {scenario['name']} seed {scenario['seed']} -> {files.directory}"),
         LogInfo(
-            msg=f"robot listens on {wires['reference_topic']}; attacker "
-            f"{attacker['role']} ({attacker['credentials']}); halt on alarm "
+            msg=f"controller follows {wires['reference_topic']}; gateway -> PLC at {plc_host}; "
+            f"attacker {attacker['role']} ({attacker['credentials']}); halt on alarm "
             f"{wires['halt_on_alarm']}"
         ),
         sim,
+        gateway,
         record,
         bridge,
         supervisor,
