@@ -24,4 +24,7 @@ testpaths = ["analysis/tests"] # :SP:
 "plc/teach_point.py" = ["E402"] # :SP:
 # a short parameter getter kept as a lambda
 "src/ids_experiments/ids_experiments/plc_planner.py" = ["E731"] # :SP:
+"src/ot_bridge/ot_bridge/robot_gateway.py" = ["E731"] # :SP:
+"src/ot_bridge/ot_bridge/ids_replica.py" = ["E731"] # :SP:
+"src/ot_bridge/ot_bridge/attacker_proxy.py" = ["E731"] # :SP:
 "src/ids_security/ids_security/checks.py" = ["E731"] # :SP:

@@ -295,6 +295,9 @@ ot_bridge:
     attacker_proxy:
         tunable:  # safe to change
             arp_period_s: 2.0
+            # forwarding cycle; faster than the PLC scan so the robot sees each PLC scan
+            cycle_period_s: 0.002
+            report_period_s: 1.0
     eng_ws:
         tunable:  # safe to change
             station: 1
@@ -306,6 +309,11 @@ ot_bridge:
     hmi:
         tunable:  # safe to change
             period_s: 0.5
+    ids_replica:
+        tunable:  # safe to change
+            # half the PLC scan, so every PLC scan is seen
+            poll_period_s: 0.005
+            clock_warning_s: 10.0
         fixed:  # do not touch
             listen_port: 8081
     modbus_attacks:
@@ -336,7 +344,11 @@ ot_bridge:
             reg_gripper: 5
             reg_passes: 6
             reg_finished: 7
+            reg_elapsed_ms: 8
+            reg_seats: 9
             reg_qtarget: 10
+            reg_run: 17
+            reg_run_request: 20
             coil_run: 0
             coil_ids_alarm: 8
             coil_safe_stop: 9
@@ -351,12 +363,24 @@ ot_bridge:
         tunable:  # safe to change
             snaplen_bytes: 512
             stop_timeout_s: 10
+    robot_gateway:
+        tunable:  # safe to change
+            # half the PLC scan, so every PLC scan is seen
+            poll_period_s: 0.005
+            start_delay_s: 2.0
+            gripper_warning_s: 30.0
+            run_ack_timeout_s: 5.0
     soft_plc:
         tunable:  # safe to change
             join_timeout_s: 2.0
     soft_plc_node:
         tunable:  # safe to change
             cycles: 0
+    trajectory_generator:
+        fixed:  # do not touch
+            # the published seq is run << run_seq_bits plus the unwrapped PLC scan count, so it
+            # keeps rising across PLC runs and the IDS and controller never drop a new run
+            run_seq_bits: 32
 
 # --- ids_evaluation: used by the offline analysis in analysis/ ---
 ids_evaluation:
@@ -513,3 +537,4 @@ plc:
     teach_point:
         fixed:  # do not touch
             gripper_actions: [1, 2, 3]
+            bits_per_byte: 8
