@@ -1,4 +1,6 @@
 # cell_policy.yaml: SROS2 policy of the cell: certificate authority, domains and the topics each enclave may use.
+# OT network (v2.0): the PLC is Modbus-only (no DDS enclave); the IDS replica publishes the trusted
+# /plc/reference on the monitor domain; /cell/probe serves the SROS2 overhead probe.
 
 authority:
     common_name: thesis-cell-ca
@@ -24,21 +26,16 @@ enclaves:
                 publish: ['*']
                 subscribe: ['*']
             monitor:
-                publish: [/robot/measurement, /robot_description]
+                publish: [/robot/measurement, /robot_description, /clock]
                 subscribe: [/ids/status, /ids/alarm, /ids_thesis/status, /ids_thesis/alarm]
             probe:
                 publish: [/probe/pong]
                 subscribe: [/probe/ping]
 
-    /cell/plc:
+    /cell/probe:
         store: keystore
         ca: cell
         domains:
-            cell:
-                publish: [/plc/reference, /gripper/attach, /gripper/detach]
-                subscribe: [/joint_states, /robot_description, /gripper/state]
-            monitor:
-                publish: [/plc/reference]
             probe:
                 publish: [/probe/ping]
                 subscribe: [/probe/pong]
@@ -48,7 +45,7 @@ enclaves:
         ca: cell
         domains:
             monitor:
-                publish: [/ids/status, /ids/alarm, /ids_thesis/status, /ids_thesis/alarm]
+                publish: [/plc/reference, /ids/status, /ids/alarm, /ids_thesis/status, /ids_thesis/alarm]
                 subscribe: [/plc/reference, /robot/measurement, /robot_description, /ids/status, /ids/alarm, /ids_thesis/status, /ids_thesis/alarm]
 
     /attacker/implant:

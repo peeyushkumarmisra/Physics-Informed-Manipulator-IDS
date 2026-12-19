@@ -1,7 +1,9 @@
 """
 overhead.py
-What:  Measures the SROS2 overhead: runs the probe pong in the robot container on a secure and a
-       plain domain, then the probe ping in the PLC container on both, and writes the comparison.
+What:  Measures the SROS2 overhead in the robot container: the probe pong under the robot enclave
+       and the probe ping under the /cell/probe enclave, on a secure and a plain domain, then
+       writes the comparison. The PLC is Modbus-only on the OT network, so the probe is a robot
+       loopback rather than robot-to-PLC.
 Core:  mode_env, probe_command
 Shell: run_pong, run_ping, parse_args, main
 """
@@ -136,7 +138,7 @@ def parse_args(argv=None):
     """
     parser = argparse.ArgumentParser(
         description='SROS2 overhead: run "overhead pong" in the robot container first, then '
-        '"overhead ping" in the plc container.'
+        '"overhead ping" in the same robot container (enclave /cell/probe).'
     )
     parser.add_argument("role", choices=("ping", "pong"))
     parser.add_argument("--out", default="/ws/data/cell/overhead")

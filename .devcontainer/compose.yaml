@@ -62,6 +62,7 @@ services:
             - ../plc:/ws/plc:ro
             - ../analysis:/ws/analysis
             - ../keystore/enclaves/cell/robot:/keystore/enclaves/cell/robot:ro
+            - ../keystore/enclaves/cell/probe:/keystore/enclaves/cell/probe:ro
         networks:
             control_net:
                 ipv4_address: 10.203.10.10

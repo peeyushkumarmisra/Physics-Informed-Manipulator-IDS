@@ -46,12 +46,12 @@ def test_legitimate_enclaves_pass_the_checker(keystore):
     """Purpose: Checks legitimate enclaves pass the checker."""
     out, _ = keystore
     # NEGATIVE SPACE
-    assert find_enclaves(out) == ["/cell/plc", "/cell/robot", "/monitor/ids"]
+    assert find_enclaves(out) == ["/cell/probe", "/cell/robot", "/monitor/ids"]
     for enclave, domain in (
         ("/cell/robot", 10),
         ("/cell/robot", 20),
-        ("/cell/plc", 10),
-        ("/cell/plc", 20),
+        ("/cell/robot", 30),
+        ("/cell/probe", 30),
         ("/monitor/ids", 20),
     ):
         # NEGATIVE SPACE
@@ -90,7 +90,7 @@ def test_loot_holds_a_stolen_and_a_forged_identity(keystore):
 def test_legitimate_containers_never_see_the_private_ca(keystore):
     """Purpose: Checks legitimate containers never see the private ca."""
     out, _ = keystore
-    for enclave in ("/cell/robot", "/cell/plc", "/monitor/ids"):
+    for enclave in ("/cell/robot", "/cell/probe", "/monitor/ids"):
         files = sorted(os.listdir(enclave_dir(out, enclave)))
         # NEGATIVE SPACE
         assert files == sorted(
@@ -136,7 +136,7 @@ def test_signed_permissions_match_the_xml_and_order_the_rules_for_cyclone(keysto
     assert ordered[-1] == ("allow_rule", [10, 20, 30], True, True)
     denied = [t.text for t in grant.find("deny_rule").iter("topic")]
     # NEGATIVE SPACE
-    assert denied == ["rt/plc/reference", "rt/robot/reference", "rt/attack/truth"]
+    assert denied == ["rt/plc/reference", "rt/attack/truth"]
     # NEGATIVE SPACE
     assert grant.findtext("default") == "DENY"
     # NEGATIVE SPACE
@@ -184,13 +184,13 @@ def test_enclaves_removed_from_the_policy_are_deleted(tmp_path, policy):
         policy.validity_days,
         policy.domains,
         policy.infrastructure,
-        tuple(e for e in policy.enclaves if e.path != "/cell/plc"),
+        tuple(e for e in policy.enclaves if e.path != "/cell/probe"),
     )
     manifest = build_keystore(smaller, out)
     # NEGATIVE SPACE
-    assert manifest["removed"] == ["/cell/plc"]
+    assert manifest["removed"] == ["/cell/probe"]
     # NEGATIVE SPACE
-    assert not os.path.exists(enclave_dir(out, "/cell/plc"))
+    assert not os.path.exists(enclave_dir(out, "/cell/probe"))
 
 
 def test_checker_reports_missing_files_and_expired_certificates(tmp_path, policy):
@@ -201,10 +201,10 @@ def test_checker_reports_missing_files_and_expired_certificates(tmp_path, policy
     # NEGATIVE SPACE
     assert any(
         "certificate valid now" in t
-        for t in failures(check_enclave(out, "/cell/plc", 10, now=later))
+        for t in failures(check_enclave(out, "/cell/probe", 30, now=later))
     )
-    os.remove(os.path.join(enclave_dir(out, "/cell/plc"), "key.pem"))
-    bad = failures(check_enclave(out, "/cell/plc", 10))
+    os.remove(os.path.join(enclave_dir(out, "/cell/probe"), "key.pem"))
+    bad = failures(check_enclave(out, "/cell/probe", 30))
     # NEGATIVE SPACE
     assert len(bad) == 1 and "key.pem" in bad[0]
 
@@ -214,12 +214,12 @@ def test_checker_rejects_an_identity_from_another_authority(tmp_path, policy):
     out = str(tmp_path / "ks")
     build_keystore(policy, out)
     forged = enclave_dir(os.path.join(out, "loot"), "/attacker/forged")
-    target = enclave_dir(out, "/cell/plc")
+    target = enclave_dir(out, "/cell/probe")
     for name in ("cert.pem", "key.pem"):
         shutil.copy(os.path.join(forged, name), os.path.join(target, name))
-    bad = failures(check_enclave(out, "/cell/plc", 10))
+    bad = failures(check_enclave(out, "/cell/probe", 30))
     # NEGATIVE SPACE
-    assert any("CN=/cell/plc" in t for t in bad)
+    assert any("CN=/cell/probe" in t for t in bad)
     # NEGATIVE SPACE
     assert any("signed by the identity CA" in t for t in bad)
 
@@ -229,12 +229,12 @@ def test_checker_detects_tampered_permissions(tmp_path, policy):
     """Purpose: Checks checker detects tampered permissions."""
     out = str(tmp_path / "ks")
     build_keystore(policy, out)
-    path = os.path.join(enclave_dir(out, "/cell/plc"), "permissions.p7s")
+    path = os.path.join(enclave_dir(out, "/cell/robot"), "permissions.p7s")
     with open(path, "rb") as f:
         data = f.read()
     with open(path, "wb") as f:
         f.write(data.replace(b"rt/plc/reference", b"rt/rob/reference", 1))
-    bad = failures(check_enclave(out, "/cell/plc", 10))
+    bad = failures(check_enclave(out, "/cell/robot", 10))
     # NEGATIVE SPACE
     assert any("permissions.p7s signed" in t for t in bad)
 

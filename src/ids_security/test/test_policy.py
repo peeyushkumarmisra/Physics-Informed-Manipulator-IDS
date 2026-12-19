@@ -25,25 +25,18 @@ from ids_security.policy import (
 CELL, MONITOR, PROBE = 10, 20, 30
 
 NEEDS = [
-    ("/cell/plc", CELL, "publish", "/plc/reference"),
-    ("/cell/plc", CELL, "publish", "/gripper/attach"),
-    ("/cell/plc", CELL, "publish", "/gripper/detach"),
-    ("/cell/plc", CELL, "subscribe", "/joint_states"),
-    ("/cell/plc", CELL, "subscribe", "/robot_description"),
-    ("/cell/plc", CELL, "subscribe", "/gripper/state"),
-    ("/cell/plc", CELL, "subscribe", "/clock"),
-    ("/cell/plc", CELL, "publish", "rq/world/cell/set_poseRequest"),
-    ("/cell/plc", CELL, "subscribe", "rr/world/cell/set_poseReply"),
-    ("/cell/plc", MONITOR, "publish", "/plc/reference"),
-    ("/cell/plc", PROBE, "publish", "/probe/ping"),
-    ("/cell/plc", PROBE, "subscribe", "/probe/pong"),
+    ("/cell/probe", PROBE, "publish", "/probe/ping"),
+    ("/cell/probe", PROBE, "subscribe", "/probe/pong"),
     ("/cell/robot", CELL, "subscribe", "/plc/reference"),
+    ("/cell/robot", MONITOR, "publish", "/clock"),
     ("/cell/robot", CELL, "subscribe", "/robot/reference"),
     ("/cell/robot", CELL, "publish", "/robot/reference"),
     ("/cell/robot", CELL, "publish", "/robot/measurement"),
     ("/cell/robot", CELL, "publish", "/robot/measurement_raw"),
     ("/cell/robot", CELL, "publish", "/clock"),
     ("/cell/robot", CELL, "publish", "/joint_states"),
+    ("/cell/robot", CELL, "publish", "rq/world/cell/set_poseRequest"),
+    ("/cell/robot", CELL, "subscribe", "rr/world/cell/set_poseReply"),
     ("/cell/robot", CELL, "publish", "/ids/alarm"),
     ("/cell/robot", CELL, "publish", "/ids/status"),
     ("/cell/robot", CELL, "subscribe", "/attack/truth"),
@@ -54,6 +47,7 @@ NEEDS = [
     ("/cell/robot", MONITOR, "subscribe", "/ids_thesis/status"),
     ("/cell/robot", PROBE, "subscribe", "/probe/ping"),
     ("/cell/robot", PROBE, "publish", "/probe/pong"),
+    ("/monitor/ids", MONITOR, "publish", "/plc/reference"),
     ("/monitor/ids", MONITOR, "subscribe", "/plc/reference"),
     ("/monitor/ids", MONITOR, "subscribe", "/robot/measurement"),
     ("/monitor/ids", MONITOR, "subscribe", "/robot_description"),
@@ -74,11 +68,9 @@ REFUSED = [
     ("/cell/robot", CELL, "publish", "/attack/truth"),
     ("/cell/robot", MONITOR, "publish", "/plc/reference"),
     ("/cell/robot", MONITOR, "publish", "/ids/alarm"),
-    ("/cell/plc", CELL, "publish", "/robot/reference"),
-    ("/cell/plc", CELL, "publish", "/robot/measurement"),
-    ("/cell/plc", MONITOR, "publish", "/robot/measurement"),
-    ("/cell/plc", MONITOR, "subscribe", "/ids/status"),
-    ("/monitor/ids", MONITOR, "publish", "/plc/reference"),
+    ("/cell/probe", CELL, "publish", "/plc/reference"),
+    ("/cell/probe", CELL, "subscribe", "/plc/reference"),
+    ("/cell/probe", MONITOR, "publish", "/plc/reference"),
     ("/monitor/ids", MONITOR, "publish", "/robot/measurement"),
     ("/monitor/ids", CELL, "subscribe", "/plc/reference"),
     ("/attacker/implant", MONITOR, "subscribe", "/plc/reference"),
@@ -99,7 +91,7 @@ def test_shipped_policy_loads_with_three_domains(policy):
     assert policy.domains == {"cell": 10, "monitor": 20, "probe": 30}
     legit = {e.path for e in policy.in_store("keystore")}
     # NEGATIVE SPACE
-    assert legit == {"/cell/robot", "/cell/plc", "/monitor/ids"}
+    assert legit == {"/cell/robot", "/cell/probe", "/monitor/ids"}
     # NEGATIVE SPACE
     assert {e.path for e in policy.in_store("loot")} == {"/attacker/implant", "/attacker/forged"}
     # NEGATIVE SPACE
