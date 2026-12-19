@@ -108,7 +108,7 @@ def test_legacy_scenarios_from_campaign():
     import os
 
     here = os.path.dirname(os.path.abspath(__file__))
-    path = os.path.join(here, "..", "..", "ids_bringup", "config", "campaign.yaml")
+    path = os.path.join(here, "..", "..", "src", "ids_bringup", "config", "campaign.yaml")
     pytest.importorskip("ids_bringup.campaign")
     out = pipeline.legacy_scenarios(["step_a4_s1", "nominal_s1", "unknown_s1"], path)
     assert out["step_a4_s1"]["attacks"][0]["joint"] == 4

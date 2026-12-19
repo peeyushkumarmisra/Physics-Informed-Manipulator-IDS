@@ -44,7 +44,7 @@ def package_params(name):
         return os.path.join(get_package_share_directory("ids_ros"), "config", name)
     except Exception:
         here = os.path.dirname(os.path.abspath(__file__))
-        return os.path.join(here, "..", "..", "ids_ros", "config", name)
+        return os.path.join(here, "..", "..", "src", "ids_ros", "config", name)
 
 
 def run_replay(
