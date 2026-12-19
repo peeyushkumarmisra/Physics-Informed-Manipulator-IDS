@@ -133,3 +133,63 @@ The IDS runs in its own container across runs. When simulation time jumps back a
 | `export.npz` | Written by `ids_evaluation` on first use: the arrays it scores (cached) |
 
 Use `IdsStatus` (one stamped message per window) for evaluation, not the alarm topic; `ids_evaluation` does this. The IDS log prints simulation time, while scenarios and reports count from the first trusted reference. A run with more than 1 % of windows at a torque limit is flagged as not nominal and must be excluded.
+
+---
+
+## 8. v2.0 — the OT network (Modbus cell)
+
+v2.0 moves the command path onto Modbus TCP. The PLC planner is replaced by an OpenPLC soft-PLC;
+the robot reads the Modbus map over a flat control network; the IDS keeps its trusted view on a
+separate monitor network and rebuilds the reference itself. Full notes: [`v2.0.md`](v2.0.md).
+
+```mermaid
+flowchart LR
+    subgraph plc["plc (OpenPLC)"]
+        ST["ST sequencer + Modbus map"]
+        MIR["monitor mirror (HR0-17, coils)"]
+    end
+    subgraph control["control network 10.203.10.0/24 (attacker-reachable)"]
+        PROXY["attacker proxy (redirect / ARP)"]
+    end
+    subgraph robot["robot"]
+        GW["Modbus gateway + trajectory generator"]
+        CTRL["tracking controller"]
+        ARM[("arm in Gazebo")]
+        BR["monitor bridge"]
+    end
+    subgraph monitor["monitor network 10.203.20.0/24 (trusted, SROS2)"]
+        REP["IDS replica (trajectory generator)"]
+        IDS["ids_node x2"]
+    end
+    ST -- "Modbus HR/coils" --> PROXY -- "possibly poisoned" --> GW
+    GW -- "run request HR20, status HR40-43" --> PROXY --> ST
+    GW -- "/robot/reference (cell DDS)" --> CTRL --> ARM
+    ARM -- "encoders" --> CTRL
+    CTRL -- "/robot/measurement" --> BR
+    MIR -- "Modbus mirror" --> REP
+    REP -- "/plc/reference (monitor DDS)" --> IDS
+    BR -- "measurement + /clock" --> IDS
+    REP -- "ids_alarm coil (Modbus, monitor)" --> ST
+```
+
+- **Trust boundary (unchanged in spirit):** the IDS reads only the PLC's Modbus **mirror** on the
+  monitor network and rebuilds the trusted reference itself; it never touches the control network,
+  and no alarm crosses it. The robot's gateway reads the cell command over the control network,
+  which the attacker can sit on.
+- **Byte-identical references:** the gateway and the replica run the same `CommandFollower` /
+  `TrajectoryGenerator`, timed by the PLC step clock, so they produce the same reference from the
+  same scan (sandbox equality check).
+- **Run handshake / pause:** see [`v2.0.md`](v2.0.md) §2 and ADR
+  [001](decisions/001-run-handshake.md), [002](decisions/002-plc-time-attack-clock.md).
+
+### New / changed Modbus-cell topics
+
+| Topic | Type | Publisher → subscribers |
+|---|---|---|
+| `/robot/reference` | `JointReference` | robot gateway → controller (cell domain, 100 Hz) |
+| `/plc/reference` | `JointReference` | IDS replica → `ids_node` ×2 (monitor domain, 100 Hz) |
+| `/clock` | `rosgraph_msgs/Clock` | Gazebo → monitor domain via the bridge (so the IDS and replica run on sim time) |
+| `ids_alarm` (Modbus coil 8) | — | IDS replica → PLC (monitor interface) |
+
+The DDS cell `/plc/reference` publisher (the old `plc_planner`) is gone; `plc_planner.py` remains in
+`ids_experiments` as the legacy pre-OpenPLC path but is not launched on the OT network.

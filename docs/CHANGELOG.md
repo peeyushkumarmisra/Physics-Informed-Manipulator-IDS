@@ -6,6 +6,35 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ---
 
+## [Unreleased] — v2.0 OT network · `v2.0`
+
+**The cell goes Modbus.** The command path moves off DDS onto Modbus TCP: an OpenPLC soft-PLC steps the program and serves a Modbus map, the robot reads it over a control network the attacker can sit on, and the IDS keeps its trusted view on a separate monitor network. The IDS maths, EKF, calibration and `model.reference_latency` (10.5 ms) are unchanged. Every module is implemented and unit-tested (349 tests), the PLC program is verified against the real OpenPLC runtime, and the full 7-container Gazebo + Docker run is the combined user test pass. Details: [`docs/v2.0.md`](v2.0.md).
+
+> **Not yet run in simulation.** Every cell-level result waits on `USER_TEST_PLAN.md`; until then it is labelled "implemented, unit-tested, not run in simulation".
+
+### Added
+
+- **OpenPLC v3 container (C31):** `plc/cell.st` Structured Text sequencer, generated offline from the robot model by `plc/teach_point.py` (IK once, no IK in ST); Modbus TCP map (`ot_bridge/modbus_map.py`), run handshake, step clock, pause-on-alarm freeze, seat count; `.devcontainer/openplc.Dockerfile` + entrypoint build and run it from the mounted `cell.st`.
+- **Robot Modbus gateway + trajectory generator (C32):** `ot_bridge/robot_gateway.py` requests a run, polls the command block, drives the gripper, re-seats the part and reports status; `ot_bridge/trajectory_generator.py` interpolates the PLC's discrete command into a smooth 100 Hz reference timed by the PLC step clock.
+- **IDS trajectory-generator replica (C33):** `ot_bridge/ids_replica.py` rebuilds the trusted reference from the PLC monitor mirror and writes the IDS alarm coil; byte-identical to the gateway's reference (sandbox equality check).
+- **Attacker Modbus proxy (C35/C38):** `ot_bridge/attacker_proxy.py` relays run request, status, command, run coil and safe-stop, times attacks by the PLC run clock and keeps a live heartbeat through freeze/replay; `ot_bridge/modbus_attacks.py` adds setpoint-register offset, payload-register poisoning, freeze and replay. ARP mode is a documented limitation; redirect mode is used for results.
+- **SROS2 overhead probe enclave** `/cell/probe` (C39); RAM/CPU reading is part of the user pass.
+
+### Changed
+
+- **Bringup for the OT network:** the robot controller always follows the gateway's `/robot/reference`; the IDS always compares against the replica's `/plc/reference`; the monitor bridge relays `/clock` to the monitor domain; the `plc` cell-agent role runs nothing (OpenPLC is standalone); the attacker `mitm` role runs the Modbus proxy; only an on-path attacker needs a cell agent.
+- **SROS2 policy (C39):** dropped the PLC DDS enclave; the IDS enclave now publishes the trusted `/plc/reference`; the robot publishes `/clock` on the monitor domain; added `/cell/probe`. Cyclone 0.10.5 first-match rule ordering re-checked by the keystore tests.
+- **`params.yaml`:** new `ot_bridge` keys for the gateway, replica, proxy and trajectory generator, and new Modbus map / teach-point addresses.
+- Decisions recorded in [`docs/decisions/`](decisions/): run handshake, PLC-time attack clock, SROS2 OT layout, and the CLI-output / toolchain carry-overs.
+
+### Fixed
+
+- The regenerated teach points: the committed `cell.st` had stale teach points that aimed the arm at the wrong stations; `plc/teach_point.py` now expands the iiwa xacro and solves them from the current model.
+- IDS replica scan-counter wrap (samples were dropped after ~655 s) via `SeqUnwrapper`; the gateway/replica no longer use wall time.
+- Stale keystore test: the `/cell/robot` deny list no longer includes `rt/robot/reference` (removed by B5).
+
+---
+
 ## [Unreleased] — v2.0 refactor · `refactor/coding-preferences`
 
 **Same testbed, new house style.** The code is restyled to the project's coding preferences and the repository layout is simpler. Logic, IDS maths, container and image names are unchanged; every number moved into `params.yaml`, so the full Gazebo test pass is needed before release.

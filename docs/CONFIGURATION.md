@@ -138,7 +138,34 @@ File: `src/iiwa_sim/config/controllers.yaml`. The experiment launch writes a cop
 
 ---
 
-## 4. PLC planner (`ids_experiments`, node `plc_planner`)
+## 4a. OT network — Modbus cell (`ot_bridge`, v2.0)
+
+On the OT network the PLC planner is replaced by OpenPLC + the robot Modbus gateway. These are the
+`ot_bridge` keys in `params.yaml`; the Modbus map addresses are fixed (`do not touch`).
+
+**Robot gateway** (`robot_gateway`): `poll_period` `0.005` s (half the scan, so every scan is
+seen); `start_delay` `2.0` s; `gripper_warning` `30.0` s; `run_ack_timeout` `5.0` s (re-request the
+run if the PLC does not acknowledge). ROS params: `plc_host` (the PLC directly, or the proxy for an
+on-path MitM), `payload_mass`, `seat_parts`.
+
+**IDS replica** (`ids_replica`): `poll_period` `0.005` s; `clock_warning` `10.0` s (warn if the sim
+clock has not reached the monitor domain). ROS param `write_alarm_coil` (default true).
+
+**Attacker proxy** (`attacker_proxy`): `cycle_period_s` `0.002` (forwarding faster than the scan);
+`report_period_s` `1.0`; `arp_period_s` `2.0`. ROS params: `plc_host` (the real PLC), `mode`
+(`redirect` or `arp`), `scenario_file`.
+
+**Trajectory generator** (`trajectory_generator`): `run_seq_bits` `32` (the published `seq` is the
+run id shifted this many bits plus the unwrapped scan count, so it rises across runs). 🔒
+
+**Teach-point generator** (`plc/teach_point.py`): reuses the planner's station geometry below; run
+`python3 plc/teach_point.py --urdf <expanded iiwa urdf>` to regenerate `plc/cell.st` and
+`plc/teach.yaml` after changing the stations or the robot model.
+
+## 4. PLC planner (`ids_experiments`, node `plc_planner` — legacy DDS cell, v1.6)
+
+> On the OT network (v2.0) the PLC is OpenPLC and `plc_planner` is not launched; it stays as the
+> pre-Modbus reference path and supplies the station geometry the teach-point generator reuses.
 
 | Parameter | Default | Meaning |
 |---|---|---|

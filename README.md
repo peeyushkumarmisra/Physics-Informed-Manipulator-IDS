@@ -22,6 +22,9 @@ v1.4 adds ten attack kinds, an attacker who hides the torque evidence, sweeps, a
 > [!NOTE]
 > These are narrow results (one seed, one attacked joint, 0.165 h of nominal data). See the full documentation for what is measured, what is only unit-tested, and the limitations.
 
+> [!NOTE]
+> **v2.0 (branch `v2.0`)** rewires the cell onto Modbus TCP with an OpenPLC soft-PLC and a 7-container network (see [docs/v2.0.md](docs/v2.0.md)). Every module is implemented and unit-tested, and the PLC program is verified against the real OpenPLC runtime, but the full Gazebo + Docker run has not been executed yet, so v2.0 cell results are "implemented, unit-tested, not run in simulation".
+
 ## Quick start
 
 ```bash
@@ -37,6 +40,7 @@ Then follow [§13–14 of the full README](docs/README_REFINED.md#13-installatio
 | Document | What is in it |
 |---|---|
 | [**README_REFINED.md**](docs/README_REFINED.md) | The full story: objective, v1 problems, every change, algorithms, results, limitations, future work, and the challenges we solved |
+| [**docs/v2.0.md**](docs/v2.0.md) | **v2.0 OT network**: Modbus cell, OpenPLC, 7 containers, run handshake, attacker proxy (implemented and unit-tested; the full Gazebo pass is pending) |
 | [docs/v1.4.md](docs/v1.4.md) | v1.4 release notes, results, baselines and graphs |
 | [docs/v1.2.md](docs/v1.2.md) | v1.2 release notes, results and graphs |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Nodes, topics, timing, containers, run life cycle |
