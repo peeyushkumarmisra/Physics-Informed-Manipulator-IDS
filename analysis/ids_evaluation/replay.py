@@ -1,10 +1,11 @@
-# =============================================================================
-#  replay.py - call ids_replay from Python
-# -----------------------------------------------------------------------------
-#  Writes an export's references and measurements to .npy files, runs the ids_replay
-#  binary (from ids_ros) and reads the per-window output back. A calibration can be
-#  made from one run and used to arm on others.
-# =============================================================================
+"""
+replay.py
+What:  Calls the ids_replay binary from Python: writes an export's references and measurements to
+       .npy files, runs the replay (calibrating or armed) and reads the per-window output back, so
+       a calibration made on one run can be used on others.
+Core:  replay_status
+Shell: find_replay_binary, package_params, run_replay, read_limits
+"""
 
 import os
 import shutil
@@ -20,8 +21,15 @@ from testbed_params import load
 PARAMS = load("ids_evaluation", "replay")
 
 
-# IDS_REPLAY environment variable, then the installed ids_ros package, then PATH.
 def find_replay_binary():
+    """
+    Purpose:    Finds ids_replay: the IDS_REPLAY environment variable, then the installed ids_ros
+                package, then PATH.
+    Input:      None.
+    Output:     str path.
+    Complexity: O(PATH entries).
+    Hazards:    FileNotFoundError when it is nowhere.
+    """
     explicit = os.environ.get("IDS_REPLAY")
     if explicit:
         return explicit
@@ -39,8 +47,15 @@ def find_replay_binary():
     raise FileNotFoundError("ids_replay not found: build ids_ros or set IDS_REPLAY")
 
 
-# The installed ids_ros parameter files (ids.yaml, ids_thesis.yaml).
 def package_params(name):
+    """
+    Purpose:    Finds an ids_ros parameter file (ids.yaml, ids_thesis.yaml): installed share folder
+                first, then the source tree.
+    Input:      name str.
+    Output:     str path.
+    Complexity: O(1).
+    Hazards:    The source-tree path is returned even if it does not exist.
+    """
     try:
         from ament_index_python.packages import get_package_share_directory
 
@@ -62,6 +77,18 @@ def run_replay(
     overrides=(),
     binary=None,
 ):
+    """
+    Purpose:    Runs ids_replay over one export, either making a calibration or using one.
+    Input:      export dict of arrays; urdf str; params str path; workdir str or None (a temporary
+                folder); calibration str path or None; calibrate str output path or None; duration
+                float s of calibration data; warmup float s; overrides iterable of key=value str;
+                binary str or None.
+    Output:     (windows (n, REPLAY_COLUMNS) float, limit float, stderr str).
+    Complexity: O(samples) plus the replay run.
+    Hazards:    ValueError unless exactly one of calibration and calibrate is given; RuntimeError
+                when ids_replay fails; a temporary workdir is always removed.
+    """
+    # CONTRACT
     if (calibration is None) == (calibrate is None):
         raise ValueError("give exactly one of calibration and calibrate")
     binary = binary or find_replay_binary()
@@ -112,10 +139,24 @@ def run_replay(
 
 
 def read_limits(path):
+    """
+    Purpose:    Reads the fast and slow alarm limits from a calibration file.
+    Input:      path str.
+    Output:     (limit float, slow_limit float).
+    Complexity: O(file size).
+    Hazards:    KeyError when the file is not a calibration.
+    """
     with open(path) as f:
         data = yaml.safe_load(f)
     return float(data["limit"]), float(data["slow_limit"])
 
 
 def replay_status(windows, limit):
+    """
+    Purpose:    Converts replay windows to the status layout.
+    Input:      windows (n, REPLAY_COLUMNS) float; limit float.
+    Output:     (t, status) as layout.status_from_replay.
+    Complexity: O(n * dof).
+    Hazards:    None.
+    """
     return layout.status_from_replay(windows, limit)

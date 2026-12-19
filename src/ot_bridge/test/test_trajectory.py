@@ -1,3 +1,10 @@
+"""
+test_trajectory.py
+What:  Tests for ot_bridge/trajectory_generator.py against the Python sequencer.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
+
 import numpy as np
 
 from ids_experiments.sequencer import Sequencer, shuttle_program
@@ -9,6 +16,7 @@ START = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
 
 
 def _station(seed):
+    """Purpose: Builds a random station near the start pose."""
     r = np.random.default_rng(seed)
     base = START + r.uniform(-0.4, 0.4, 7)
     return {
@@ -19,10 +27,12 @@ def _station(seed):
 
 
 def _program():
+    """Purpose: Builds a shuttle program between two stations."""
     return shuttle_program(_station(1), _station(2), 5.0, 4.0, 2.0, 0.5, ((0.0, 0.5), (-0.5, 0.0)))
 
 
 def test_split_reproduces_the_v16_sequencer_and_replica_is_identical():
+    """Purpose: Checks split reproduces the v16 sequencer and replica is identical."""
     program = _program()
     reference = Sequencer(START, program, passes=1)
     soft = SoftSequencer(START, program, passes=1)
@@ -45,12 +55,16 @@ def test_split_reproduces_the_v16_sequencer_and_replica_is_identical():
         worst_replica = max(
             worst_replica, float(np.abs(pr[0] - pi[0]).max()), float(np.abs(pr[1] - pi[1]).max())
         )
+    # NEGATIVE SPACE
     assert worst_vs_v16 < 1e-9
+    # NEGATIVE SPACE
     assert worst_replica == 0.0
+    # NEGATIVE SPACE
     assert soft.finished and soft.completed_passes == 1
 
 
 def test_split_through_quantised_registers_is_within_one_lsb():
+    """Purpose: Checks split through quantised registers is within one lsb."""
     program = _program()
     reference = Sequencer(START, program, passes=1)
     soft = SoftSequencer(START, program, passes=1)
@@ -63,4 +77,5 @@ def test_split_through_quantised_registers_is_within_one_lsb():
         wire = CellCommand.from_registers(command.to_registers())
         position = robot.step(t, wire)[0]
         worst = max(worst, float(np.abs(position - ref.position).max()))
+    # NEGATIVE SPACE
     assert worst <= 1.0 / Q_SCALE + 1e-9

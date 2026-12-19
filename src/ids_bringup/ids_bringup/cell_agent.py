@@ -1,3 +1,11 @@
+"""
+cell_agent.py
+What:  The cell agent in the PLC and attacker containers: watches run.yaml and starts or stops this
+       container's nodes for each run, with the SROS2 credentials the scenario gives the attacker.
+Core:  credentials_env, _ros_run, plc_processes, attacker_processes, process_env
+Shell: Agent, parse_args, main
+"""
+
 import argparse
 from dataclasses import dataclass, field
 import os
@@ -16,8 +24,11 @@ ENCLAVES = {"stolen": "/attacker/implant", "forged": "/attacker/forged"}
 EXECUTABLES = {"mitm": "mitm", "rogue": "rogue", "spoof": "joint_states_spoof"}
 
 
+# TYPED
 @dataclass
 class Process:
+    """One command the agent runs for a role, with environment changes."""
+
     name: str
     command: list
     env: dict = field(default_factory=dict)
@@ -25,6 +36,13 @@ class Process:
 
 
 def credentials_env(credentials):
+    """
+    Purpose:    Maps the attacker's credentials to SROS2 environment settings.
+    Input:      credentials str: none, stolen or forged.
+    Output:     (env dict to set, tuple of names to unset).
+    Complexity: O(1).
+    Hazards:    ValueError for unknown credentials.
+    """
     if credentials == "none":
         return {"ROS_SECURITY_ENABLE": "false"}, ("ROS_SECURITY_ENCLAVE_OVERRIDE",)
     if credentials in ENCLAVES:
@@ -36,6 +54,13 @@ def credentials_env(credentials):
 
 
 def _ros_run(package, executable, params):
+    """
+    Purpose:    Builds a `ros2 run` command with ROS parameters.
+    Input:      package str; executable str; params dict.
+    Output:     list of str.
+    Complexity: O(params).
+    Hazards:    Values are written with str(); booleans become true or false.
+    """
     command = ["ros2", "run", package, executable, "--ros-args"]
     for key, value in params.items():
         if isinstance(value, bool):
@@ -45,6 +70,13 @@ def _ros_run(package, executable, params):
 
 
 def plc_processes(run, reports):
+    """
+    Purpose:    Plans the PLC planner process for a run.
+    Input:      run dict from run.yaml; reports str folder (unused here).
+    Output:     list of Process.
+    Complexity: O(1).
+    Hazards:    KeyError or ValueError for a malformed run file.
+    """
     plc = run["roles"]["plc"]
     return [
         Process(
@@ -64,6 +96,13 @@ def plc_processes(run, reports):
 
 
 def attacker_processes(run, reports):
+    """
+    Purpose:    Plans the attacker process for a run and writes the scenario it reads.
+    Input:      run dict; reports str folder.
+    Output:     list of Process, empty for role none.
+    Complexity: O(scenario size).
+    Hazards:    ValueError for unknown roles or credentials.
+    """
     spec = run["roles"]["attacker"]
     role = spec["role"]
     if role == "none":
@@ -83,12 +122,20 @@ PLANS = {"plc": plc_processes, "attacker": attacker_processes}
 
 
 def process_env(process, base=os.environ):
+    """
+    Purpose:    Builds a process environment from a base with the process's changes.
+    Input:      process Process; base mapping.
+    Output:     dict.
+    Complexity: O(environment size).
+    Hazards:    None.
+    """
     env = {k: v for k, v in base.items() if k not in process.unset}
     env.update(process.env)
     return env
 
 
 class Agent:
+    """Starts and stops one role's processes as run.yaml changes, and writes a heartbeat."""
 
     def __init__(
         self,
@@ -102,6 +149,16 @@ class Agent:
         stop_timeout=PARAMS.stop_timeout_s,
         base_env=os.environ,
     ):
+        """
+        Purpose:    Sets the role, the shared folder and the process and time functions (stand-ins
+                    for tests).
+        Input:      role str in ROLES; cell_dir str; popen, killpg, clock, sleep, log callables;
+                    stop_timeout float s; base_env mapping.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    ValueError for unknown roles.
+        """
+        # CONTRACT
         if role not in ROLES:
             raise ValueError(f"role must be one of {ROLES}")
         self.role = role
@@ -114,12 +171,26 @@ class Agent:
         self._exited = set()
 
     def desired(self):
+        """
+        Purpose:    Reads which run should be active.
+        Input:      None.
+        Output:     (run_id, run dict) or (None, None).
+        Complexity: O(run file size).
+        Hazards:    None.
+        """
         run = read_run(self.cell_dir)
         if run is None or run["state"] != "running":
             return None, None
         return run["run_id"], run
 
     def _record(self, run_id, processes, event):
+        """
+        Purpose:    Writes what the agent started or stopped for a run into its report folder.
+        Input:      run_id str; processes list of (Process, Popen); event str.
+        Output:     None.
+        Complexity: O(processes).
+        Hazards:    OSError on write failure.
+        """
         path = os.path.join(report_dir(self.cell_dir, run_id), f"{self.role}_agent.yaml")
         write_yaml(
             path,
@@ -142,6 +213,14 @@ class Agent:
         )
 
     def start(self, run_id, run):
+        """
+        Purpose:    Starts this role's processes for a run, each in its own session so it can be
+                    stopped as a group.
+        Input:      run_id str; run dict.
+        Output:     None.
+        Complexity: O(processes).
+        Hazards:    A run that cannot be planned is logged and runs nothing.
+        """
         reports = report_dir(self.cell_dir, run_id)
         os.makedirs(reports, exist_ok=True)
         try:
@@ -164,12 +243,27 @@ class Agent:
         self._record(run_id, self.procs, "started")
 
     def _signal(self, proc, sig):
+        """
+        Purpose:    Signals a process group, ignoring ones already gone.
+        Input:      proc Popen; sig int.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         try:
             self._killpg(proc.pid, sig)
         except (ProcessLookupError, PermissionError):
             pass
 
     def stop(self):
+        """
+        Purpose:    Stops the current processes: SIGINT, then SIGTERM, then SIGKILL, each after a
+                    wait.
+        Input:      None.
+        Output:     None.
+        Complexity: Up to stop_timeout plus two grace periods.
+        Hazards:    None.
+        """
         if self.current is None:
             return
         for _, proc in self.procs:
@@ -192,6 +286,14 @@ class Agent:
         self.procs = []
 
     def step(self):
+        """
+        Purpose:    One agent tick: switch runs if run.yaml changed, log exits, write the
+                    heartbeat.
+        Input:      None.
+        Output:     None.
+        Complexity: O(processes).
+        Hazards:    None.
+        """
         run_id, run = self.desired()
         if run_id != self.current:
             self.stop()
@@ -205,6 +307,13 @@ class Agent:
         write_heartbeat(self.cell_dir, self.role, self.current, os.getpid(), self._clock())
 
     def run(self, stop, period=PARAMS.period_s):
+        """
+        Purpose:    Runs ticks until the stop event is set, then stops everything.
+        Input:      stop threading.Event; period float s.
+        Output:     None.
+        Complexity: Runs until stopped.
+        Hazards:    None.
+        """
         self._log(f"[{self.role}] agent watching {self.cell_dir}/run.yaml")
         try:
             while not stop.is_set():
@@ -216,6 +325,13 @@ class Agent:
 
 
 def parse_args(argv=None):
+    """
+    Purpose:    Reads the agent's command line, ignoring ROS arguments.
+    Input:      argv list or None.
+    Output:     argparse.Namespace.
+    Complexity: O(arguments).
+    Hazards:    SystemExit for an unknown role.
+    """
     parser = argparse.ArgumentParser(
         description="Start and stop this container's nodes for each run of run_campaign."
     )
@@ -226,6 +342,13 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point: runs the agent until SIGINT or SIGTERM.
+    Input:      argv list or None.
+    Output:     int exit code 0.
+    Complexity: Runs until stopped.
+    Hazards:    None.
+    """
     args = parse_args(argv if argv is not None else sys.argv[1:])
     stop = threading.Event()
     for s in (signal.SIGINT, signal.SIGTERM):

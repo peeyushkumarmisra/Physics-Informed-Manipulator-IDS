@@ -1,6 +1,9 @@
-# =============================================================================
-#  test_trajectory.py - smooth moves
-# =============================================================================
+"""
+test_trajectory.py
+What:  Tests for ids_experiments/trajectory.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
 
 import numpy as np
 import pytest
@@ -11,8 +14,8 @@ Q0 = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
 Q1 = np.array([1.0, 0.2, -0.5, -1.8, 0.3, 0.5, 0.0])
 
 
-# No jump in speed at the start or end of a move.
 def test_quintic_starts_and_ends_at_rest():
+    """Purpose: Checks quintic starts and ends at rest."""
     p, v, a = quintic(Q0, Q1, 2.0, 0.0)
     np.testing.assert_allclose(p, Q0)
     np.testing.assert_allclose(v, 0.0)
@@ -23,8 +26,8 @@ def test_quintic_starts_and_ends_at_rest():
     np.testing.assert_allclose(a, 0.0)
 
 
-# Reported velocity and acceleration are consistent.
 def test_quintic_velocity_and_acceleration_are_derivatives_of_position():
+    """Purpose: Checks quintic velocity and acceleration are derivatives of position."""
     h = 1e-6
     for t in (0.3, 1.0, 1.7):
         p_plus, v_plus, _ = quintic(Q0, Q1, 2.0, t + h)
@@ -35,13 +38,14 @@ def test_quintic_velocity_and_acceleration_are_derivatives_of_position():
 
 
 def test_quintic_midpoint_is_half_way():
+    """Purpose: Checks quintic midpoint is half way."""
     p, _, a = quintic(Q0, Q1, 4.0, 2.0)
     np.testing.assert_allclose(p, 0.5 * (Q0 + Q1))
     np.testing.assert_allclose(a, 0.0, atol=1e-12)
 
 
-# Moves never exceed the joint limits.
 def test_move_duration_respects_velocity_and_acceleration_limits():
+    """Purpose: Checks move duration respects velocity and acceleration limits."""
     vmax = np.full(7, 0.5)
     amax = np.full(7, 1.0)
     duration = move_duration(Q0, Q1, vmax, amax)
@@ -51,10 +55,15 @@ def test_move_duration_respects_velocity_and_acceleration_limits():
         _, v, a = quintic(Q0, Q1, duration, t)
         peak_v = max(peak_v, np.abs(v).max())
         peak_a = max(peak_a, np.abs(a).max())
+    # NEGATIVE SPACE
     assert peak_v <= 0.5 + 1e-6
+    # NEGATIVE SPACE
     assert peak_a <= 1.0 + 1e-3
+    # NEGATIVE SPACE
     assert max(peak_v / 0.5, peak_a / 1.0) == pytest.approx(1.0, abs=1e-3)
 
 
 def test_move_duration_keeps_a_minimum():
+    """Purpose: Checks move duration keeps a minimum."""
+    # NEGATIVE SPACE
     assert move_duration(Q0, Q0, np.ones(7), np.ones(7), minimum=2.0) == 2.0

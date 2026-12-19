@@ -49,9 +49,12 @@ def sample_file(tmp_path, monkeypatch):
 def test_load_merges_sections_and_freezes_lists(sample_file):
     """Purpose: a block reads as one flat, read-only set of names."""
     demo = testbed_params.load("demo_pkg", "demo")
+    # NEGATIVE SPACE
     assert demo.rate_hz == 50.0 and isinstance(demo.rate_hz, float)
+    # NEGATIVE SPACE
     assert demo.port == 502 and isinstance(demo.port, int)
     robot = testbed_params.load("common", "robot")
+    # NEGATIVE SPACE
     assert robot.home_rad == (0.0, 0.5)
 
 
@@ -84,9 +87,13 @@ def test_repository_file_loads():
 
 def test_cpp_literals_keep_types_and_values():
     """Purpose: C++ reads exactly the number Python reads, with the same type."""
+    # NEGATIVE SPACE
     assert cpp_header.cpp_literal(7) == "7"
+    # NEGATIVE SPACE
     assert cpp_header.cpp_literal(1e-9) == "1e-09"
+    # NEGATIVE SPACE
     assert cpp_header.cpp_literal(100.0) == "100.0"
+    # NEGATIVE SPACE
     assert cpp_header.cpp_value("v", [1.0, 2.5]) == (
         "inline constexpr std::array<double, 2> v = {1.0, 2.5};"
     )
@@ -115,6 +122,7 @@ def test_header_compiles(tmp_path):
         capture_output=True,
         text=True,
     )
+    # NEGATIVE SPACE
     assert result.returncode == 0, result.stderr
 
 
@@ -123,6 +131,9 @@ def test_main_writes_the_header(tmp_path):
     params = tmp_path / "params.yaml"
     params.write_text(SAMPLE)
     out = tmp_path / "params.hpp"
+    # NEGATIVE SPACE
     assert cpp_header.main([str(params), "demo_pkg", str(out)]) == 0
+    # NEGATIVE SPACE
     assert "namespace demo_pkg::params::demo" in out.read_text()
+    # NEGATIVE SPACE
     assert cpp_header.main([]) == cpp_header.USAGE_ERROR

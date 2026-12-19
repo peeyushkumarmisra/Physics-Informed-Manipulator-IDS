@@ -1,28 +1,27 @@
-# =============================================================================
-#  plots.py - figures for the report
-# -----------------------------------------------------------------------------
-#  Statistic / limit over time for each detector (log scale; the dashed line is the
-#  limit, red ticks show alarms, the grey band the attack), and the v2 friction
-#  estimate against the simulator's friction truth.
-# =============================================================================
+"""
+plots.py
+What:  Figures for the report: statistic / limit over time for each detector (log scale; the dashed
+       line is the limit, red ticks show alarms, the grey band the attack), and the v2 friction
+       estimate against the simulator's friction truth.
+Core:  Panel, wear_truth, binned_max, intervals
+Shell: _decorate, statistics_figure, friction_figure
+"""
 
 import math
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-from ids_evaluation import layout  # noqa: E402
+from ids_evaluation import layout
 from testbed_params import load
 
 PARAMS = load("ids_evaluation", "plots")
 ROBOT = load("common", "robot")
 
 WARMUP = PARAMS.warmup_s
-# Configured wear schedule (iiwa_sim friction.yaml), used as truth only when a run has no
-# /sim/friction_truth.
 WEAR = {
     "delay": PARAMS.friction_delay_s,
     "initial": np.array(PARAMS.friction_initial),
@@ -63,8 +62,17 @@ plt.rcParams.update(
 
 
 class Panel:
+    """One detector's series for a statistics figure."""
 
     def __init__(self, label, t, status, limit, slow_limit=None):
+        """
+        Purpose:    Stores the series with its limits.
+        Input:      label str; t (n,) float s; status (n, k) status layout; limit float; slow_limit
+                    float or None.
+        Output:     None.
+        Complexity: O(n).
+        Hazards:    A NaN slow limit is treated as none.
+        """
         self.label = label
         self.t = np.asarray(t, dtype=float)
         self.status = layout.pad_status(status)
@@ -75,13 +83,27 @@ class Panel:
 
 
 def wear_truth(t_abs):
+    """
+    Purpose:    The configured wear schedule (iiwa_sim friction.yaml), used as truth only when a
+                run has no /sim/friction_truth.
+    Input:      t_abs (n,) float s.
+    Output:     (n, dof) float friction.
+    Complexity: O(n * dof).
+    Hazards:    None.
+    """
     age = np.maximum(0.0, np.asarray(t_abs)[:, None] - WEAR["delay"])
     grown = WEAR["initial"] + WEAR["rate"] * age
     return np.clip(grown, 0.0, np.maximum(WEAR["max"], WEAR["initial"]))
 
 
-# Show the maximum per bin, so short peaks stay visible in long runs.
 def binned_max(x, y, width):
+    """
+    Purpose:    Keeps the maximum per bin, so short peaks stay visible in long runs.
+    Input:      x (n,) float; y (n, ...) float; width float or None (no binning).
+    Output:     (x, y) binned.
+    Complexity: O(n).
+    Hazards:    x must be sorted.
+    """
     if width is None or len(x) < 2:
         return x, y
     k = np.floor((x - x[0]) / width).astype(int)
@@ -90,6 +112,14 @@ def binned_max(x, y, width):
 
 
 def intervals(t, flag):
+    """
+    Purpose:    Finds the intervals where a flag is set.
+    Input:      t (n,) float s; flag (n,) bool-like.
+    Output:     list of (start, end).
+    Complexity: O(n).
+    Hazards:    The last interval's length is the median step, or the window period for a single
+                sample.
+    """
     f = np.asarray(flag, dtype=bool)
     if not f.any():
         return []
@@ -100,6 +130,14 @@ def intervals(t, flag):
 
 
 def _decorate(ax, events, x, alarm, on, xlim):
+    """
+    Purpose:    Draws the attack bands and labels, alarm ticks and axis limits on one panel.
+    Input:      ax matplotlib Axes; events list of Event; x (n,) float s; alarm (n,) bool; on (n,)
+                bool of the shown joint; xlim (lo, hi) or None.
+    Output:     None.
+    Complexity: O(n + events).
+    Hazards:    None.
+    """
     for ev in events:
         end = ev.end if math.isfinite(ev.end) else x[-1]
         ax.axvspan(ev.start, end, color=BAND, zorder=0, lw=0)
@@ -181,6 +219,15 @@ def _decorate(ax, events, x, alarm, on, xlim):
 def statistics_figure(
     panels, events, start, title, path, joint=None, xlim=None, binw=PARAMS.bin_width_s
 ):
+    """
+    Purpose:    Draws statistic / limit over time for each panel and saves the figure.
+    Input:      panels list of Panel; events list of Event; start float s; title str; path str;
+                joint int or None (the max over joints); xlim (lo, hi) or None; binw float s or
+                None.
+    Output:     None.
+    Complexity: O(panels * n).
+    Hazards:    Overwrites path.
+    """
     fig, axes = plt.subplots(
         len(panels),
         1,
@@ -245,8 +292,17 @@ def statistics_figure(
     plt.close(fig)
 
 
-# Returns estimate/truth - 1 over the last 10 s, per joint.
 def friction_figure(t, status, start, truth_t, truth, title, path):
+    """
+    Purpose:    Draws the v2 friction estimate against the friction truth per joint and saves the
+                figure.
+    Input:      t (n,) float s; status (n, k); start float s; truth_t (m,) float s or None; truth
+                (m, dof) or None (the wear schedule is used); title str; path str.
+    Output:     list of estimate / truth - 1 per joint over the last seconds, or empty when nothing
+                was estimated.
+    Complexity: O(n * dof).
+    Hazards:    Overwrites path.
+    """
     s = layout.pad_status(status)
     armed = (s[:, layout.MODE] == layout.ARMED) & np.any(s[:, layout.FRICTION] != 0.0, axis=1)
     t_abs = np.asarray(t, dtype=float)[armed]

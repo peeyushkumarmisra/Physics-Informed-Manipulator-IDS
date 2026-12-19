@@ -1,11 +1,11 @@
-# =============================================================================
-#  ids.launch.py - start the IDS instances
-# -----------------------------------------------------------------------------
-#  Starts /ids (v2) and, unless thesis:=false, /ids_thesis (dissertation design),
-#  each with its YAML file. run_mode:=calibrate records a new calibration for both and
-#  exits when done.
-#  Example: ros2 launch ids_ros ids.launch.py run_mode:=calibrate
-# =============================================================================
+"""
+ids.launch.py
+What:  Starts the IDS instances: /ids (v2) and, unless thesis:=false, /ids_thesis (dissertation
+       design), each with its YAML file. run_mode:=calibrate records a new calibration for both and
+       exits when done.
+Core:  _truthy
+Shell: _nodes, generate_launch_description
+"""
 
 import os
 
@@ -15,20 +15,32 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# Namespace and settings file of each IDS instance.
 INSTANCES = (("ids", "ids.yaml"), ("ids_thesis", "ids_thesis.yaml"))
 
 
 def _truthy(value):
+    """
+    Purpose:    Reads a launch argument as a boolean.
+    Input:      value str.
+    Output:     bool, true for 1, true, yes or on.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
-# Build the node list from the launch arguments.
 def _nodes(context):
+    """
+    Purpose:    Builds one IDS node per instance from the launch arguments; in calibrate mode each
+                exits after saving its calibration.
+    Input:      context launch LaunchContext.
+    Output:     list of launch_ros Node actions.
+    Complexity: O(instances).
+    Hazards:    None.
+    """
     config = os.path.join(get_package_share_directory("ids_ros"), "config")
     mode = LaunchConfiguration("run_mode").perform(context)
     thesis = _truthy(LaunchConfiguration("thesis").perform(context))
-    # In calibrate mode each instance exits after saving its calibration.
     overrides = {"run_mode": mode, "exit_after_calibration": mode == "calibrate"}
     nodes = []
     for namespace, config_file in INSTANCES:
@@ -48,8 +60,14 @@ def _nodes(context):
     return nodes
 
 
-# Arguments: run_mode (armed | calibrate) and thesis (true | false).
 def generate_launch_description():
+    """
+    Purpose:    Declares run_mode (armed or calibrate) and thesis (true or false).
+    Input:      None.
+    Output:     LaunchDescription.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return LaunchDescription(
         [
             DeclareLaunchArgument(

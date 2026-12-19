@@ -1,3 +1,12 @@
+"""
+scenario.py
+What:  Reads and validates a scenario file (attacks, attacker role and credentials, friction
+       profile, planner settings, Modbus attacks), so a bad scenario fails before any container
+       starts.
+Core:  parse_scenario, _number, _joints, _attack, _modbus_attack, _attacker
+Shell: load_scenario
+"""
+
 from dataclasses import dataclass, field
 import math
 
@@ -42,8 +51,11 @@ MODBUS_KINDS = ("payload_poison", "modbus_freeze", "modbus_replay")
 MODBUS_ATTACK_KEYS = {"id", "kind", "start", "duration", "value", "period"}
 
 
+# TYPED
 @dataclass(frozen=True)
 class Scenario:
+    """One validated scenario."""
+
     name: str
     seed: int
     friction_profile: str
@@ -58,12 +70,29 @@ class Scenario:
 
 
 def _number(value, what):
+    """
+    Purpose:    Accepts only finite numbers.
+    Input:      value any; what str, field name for the error.
+    Output:     float.
+    Complexity: O(1).
+    Hazards:    ValueError for bools, non-numbers, NaN and infinity.
+    """
+    # CONTRACT
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError(f"{what} must be a finite number")
     return float(value)
 
 
 def _joints(a, i):
+    """
+    Purpose:    Reads `joint` or `joints` (1-based in the file) and converts them to 0-based
+                numbers.
+    Input:      a dict, one attack; i int, its index for errors.
+    Output:     tuple of int.
+    Complexity: O(joints).
+    Hazards:    ValueError when both keys are given or a joint is outside 1..7.
+    """
+    # CONTRACT
     if "joint" in a and "joints" in a:
         raise ValueError(f"attack {i}: give joint or joints, not both")
     joints = a.get("joints", [a.get("joint")] if "joint" in a else None)
@@ -80,6 +109,15 @@ def _joints(a, i):
 
 
 def _attack(a, i, seed, duration):
+    """
+    Purpose:    Validates one attack entry and builds its Attack.
+    Input:      a dict; i int; seed int; duration float s, scenario length.
+    Output:     Attack.
+    Complexity: O(joints).
+    Hazards:    ValueError on unknown keys, a missing magnitude (except freeze, replay, delay) or
+                an attack outside the scenario.
+    """
+    # CONTRACT
     if not isinstance(a, dict):
         raise ValueError(f"attack {i} must be a mapping")
     unknown = set(a) - ATTACK_KEYS
@@ -115,6 +153,14 @@ def _attack(a, i, seed, duration):
 
 
 def _modbus_attack(a, i, duration):
+    """
+    Purpose:    Validates one Modbus attack entry.
+    Input:      a dict; i int; duration float s.
+    Output:     dict with id, kind, start, duration and value or period.
+    Complexity: O(1).
+    Hazards:    ValueError on unknown keys or kinds, or an attack outside the scenario.
+    """
+    # CONTRACT
     if not isinstance(a, dict):
         raise ValueError(f"modbus_attack {i} must be a mapping")
     unknown = set(a) - MODBUS_ATTACK_KEYS
@@ -136,6 +182,14 @@ def _modbus_attack(a, i, duration):
 
 
 def _attacker(data, has_attacks, cover):
+    """
+    Purpose:    Validates the attacker role and credentials against the attacks given.
+    Input:      data dict, the scenario; has_attacks bool; cover bool, cover_torque.
+    Output:     (role str, credentials str).
+    Complexity: O(1).
+    Hazards:    ValueError when the role and attacks do not fit together, or cover_torque is set
+                without the mitm role.
+    """
     spec = data.get("attacker")
     if spec is None:
         spec = {}
@@ -160,6 +214,15 @@ def _attacker(data, has_attacks, cover):
 
 
 def parse_scenario(data):
+    """
+    Purpose:    Validates a parsed scenario mapping and builds the Scenario.
+    Input:      data dict from YAML.
+    Output:     Scenario.
+    Complexity: O(n log n) in the number of attacks.
+    Hazards:    ValueError naming the first problem found; overlapping attacks and repeated ids are
+                rejected.
+    """
+    # CONTRACT
     if not isinstance(data, dict):
         raise ValueError("scenario must be a mapping")
     unknown = set(data) - SCENARIO_KEYS
@@ -225,5 +288,13 @@ def parse_scenario(data):
 
 
 def load_scenario(path):
+    """
+    Purpose:    Reads and validates a scenario file.
+    Input:      path str.
+    Output:     Scenario.
+    Complexity: O(file size).
+    Hazards:    OSError for unreadable files, yaml.YAMLError for bad YAML, ValueError for bad
+                content.
+    """
     with open(path) as f:
         return parse_scenario(yaml.safe_load(f))

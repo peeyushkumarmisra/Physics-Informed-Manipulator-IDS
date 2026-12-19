@@ -1,14 +1,12 @@
-# =============================================================================
-#  sequencer.py - the PLC program as a list of steps
-# -----------------------------------------------------------------------------
-#  Steps: Move, Dwell, SetContext (the trusted payload context) and Command (gripper
-#  attach/detach, re-seat the part). scan(t) is called every 10 ms PLC scan and returns
-#  the reference for that scan, like a PLC sequencer.
-#  Why the order matters: the IDS ignores the 0.3 s after a payload context change
-#  (context guard), so the grab must happen inside that window. The program therefore
-#  settles at the grab pose, switches the context on, attaches on the next scan and
-#  lifts on the scan after (B23).
-# =============================================================================
+"""
+sequencer.py
+What:  The PLC program as a list of steps (Move, Dwell, SetContext, Command) run one 10 ms scan at
+       a time, like a PLC sequencer. The IDS ignores the 0.3 s after a payload context change
+       (context guard), so the program settles at the grab pose, switches the context on, attaches
+       on the next scan and lifts on the scan after (B23).
+Core:  Sequencer.scan, Sequencer._advance, transfer_program, shuttle_program
+Shell: none
+"""
 
 from dataclasses import dataclass
 
@@ -20,40 +18,50 @@ from testbed_params import load
 NUMERICS = load("common", "numerics")
 
 
+# TYPED
 @dataclass(frozen=True)
-# Quintic move to a joint target.
 class Move:
+    """Quintic move to a joint target."""
+
     target: tuple
     duration: float
     label: str = ""
 
 
+# TYPED
 @dataclass(frozen=True)
-# Hold still for a while.
 class Dwell:
+    """Hold still for a while."""
+
     duration: float
     label: str = ""
 
 
+# TYPED
 @dataclass(frozen=True)
-# Tell the controller and the IDS whether the part is held (and its mass).
 class SetContext:
+    """Tells the controller and the IDS whether the part is held, and its mass."""
+
     context: int
     mass: float
     label: str = ""
 
 
+# TYPED
 @dataclass(frozen=True)
-# A discrete action for the cell: attach, detach or seat.
 class Command:
+    """A discrete action for the cell: attach, detach or seat."""
+
     name: str
     label: str = ""
     args: tuple = ()
 
 
+# TYPED
 @dataclass
-# What one PLC scan produces.
 class ScanOutput:
+    """What one PLC scan produces: the reference, the payload context, commands and progress."""
+
     position: np.ndarray
     velocity: np.ndarray
     acceleration: np.ndarray
@@ -65,10 +73,17 @@ class ScanOutput:
     finished: bool
 
 
-# Runs the program step by step; passes=0 repeats it forever.
 class Sequencer:
+    """Runs a program step by step; passes=0 repeats it forever."""
 
     def __init__(self, start, program, passes=1):
+        """
+        Purpose:    Starts the program at a joint position.
+        Input:      start (7,) float rad; program list of steps; passes int, 0 for endless.
+        Output:     None.
+        Complexity: O(steps) memory.
+        Hazards:    An empty program is finished at once.
+        """
         self._hold = np.asarray(start, dtype=float).copy()
         self._from = self._hold.copy()
         self._program = list(program)
@@ -82,14 +97,35 @@ class Sequencer:
 
     @property
     def completed_passes(self):
+        """
+        Purpose:    Counts the finished passes through the program.
+        Input:      None.
+        Output:     int.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self._completed
 
     @property
     def finished(self):
+        """
+        Purpose:    Tells whether all requested passes are done.
+        Input:      None.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self._finished
 
-    # One PLC scan at time t (seconds since streaming started).
     def scan(self, t):
+        """
+        Purpose:    Runs one PLC scan and returns the reference for it.
+        Input:      t float s since streaming started.
+        Output:     ScanOutput.
+        Complexity: O(dof).
+        Hazards:    Each step starts on the scan after the previous one ends; a command or context
+                    step takes one scan.
+        """
         zero = np.zeros_like(self._hold)
         position, velocity, acceleration = self._hold.copy(), zero.copy(), zero.copy()
         commands = []
@@ -132,6 +168,13 @@ class Sequencer:
         )
 
     def _advance(self):
+        """
+        Purpose:    Moves to the next step, counting passes and finishing after the last one.
+        Input:      None.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         self._started_at = None
         self._index += 1
         if self._index >= len(self._program):
@@ -141,13 +184,22 @@ class Sequencer:
                 self._finished = True
 
 
-# Carry the part from one station to the other.
-# Handover order: settle -> payload on -> attach -> lift, and payload off -> detach.
 def transfer_program(source, destination, mass, travel_time, approach_time, dwell, place=None):
+    """
+    Purpose:    Builds the steps that carry the part from one station to the other, in the handover
+                order the context guard needs (settle, payload on, attach, lift; payload off,
+                detach).
+    Input:      source, destination dict with hover, grab, drop joint targets (7,) rad; mass float
+                kg; travel_time, approach_time, dwell float s; place (2,) float m or None, where to
+                re-seat the part.
+    Output:     list of steps.
+    Complexity: O(1).
+    Hazards:    Re-seating puts the part back on its pad as a locating nest would; without it the
+                part drifts a little on every drop (B23).
+    """
     program = [
         Move(tuple(source["hover"]), travel_time, "to source hover"),
         Move(tuple(source["grab"]), approach_time, "descend to grab"),
-        # Settle BEFORE the context changes, so the lift falls inside the 0.3 s guard.
         Dwell(dwell, "settle at grab"),
         SetContext(1, mass, "payload on"),
         Command("attach", "attach"),
@@ -159,15 +211,20 @@ def transfer_program(source, destination, mass, travel_time, approach_time, dwel
         Dwell(dwell, "settle release"),
     ]
     if place is not None:
-        # Put the part back exactly on its pad, as a locating nest would (B23: without it
-        # the part drifts a little on every drop).
         program.append(Command("seat", "seat part", tuple(place)))
     program.append(Move(tuple(destination["hover"]), approach_time, "retreat"))
     return program
 
 
-# One cycle = A -> B and B -> A.
 def shuttle_program(a, b, mass, travel_time, approach_time, dwell, places=None):
+    """
+    Purpose:    Builds one full cycle, A to B and back.
+    Input:      a, b station dicts; mass float kg; travel_time, approach_time, dwell float s;
+                places pair of (2,) positions or None.
+    Output:     list of steps.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     to_b, to_a = places if places is not None else (None, None)
     return transfer_program(
         a, b, mass, travel_time, approach_time, dwell, to_b

@@ -1,3 +1,11 @@
+"""
+setup.py
+What:  Installs ids_security with colcon: the policy file and the keystore, check, probe and
+       overhead executables.
+Core:  none
+Shell: setup call
+"""
+
 from glob import glob
 
 from setuptools import find_packages, setup

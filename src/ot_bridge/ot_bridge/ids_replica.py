@@ -1,3 +1,12 @@
+"""
+ids_replica.py
+What:  The IDS's own trajectory generator on the monitor network: reads the PLC command block from
+       the trusted PLC mirror, rebuilds the reference the robot should follow and publishes it to
+       the IDS; it also writes the IDS alarm to the PLC's alarm coil.
+Core:  ReplicaCore.tick
+Shell: IdsReplica, main
+"""
+
 import numpy as np
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -21,12 +30,28 @@ HOME = list(ROBOT.home_rad)
 
 
 class ReplicaCore:
+    """Turns PLC command blocks into references, free of ROS."""
 
     def __init__(self, start, payload_mass=PAYLOAD.mass_kg):
+        """
+        Purpose:    Starts at a joint position with the payload mass to report when the part is
+                    held.
+        Input:      start (7,) float rad; payload_mass float kg.
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    None.
+        """
         self._generator = TrajectoryGenerator(start)
         self._mass = payload_mass
 
     def tick(self, t, store):
+        """
+        Purpose:    Reads the command block and gives the reference for this scan.
+        Input:      t float s; store register store (TcpStore or a test stand-in).
+        Output:     dict with position, velocity, acceleration, context, mass and seq.
+        Complexity: O(dof) plus one Modbus read.
+        Hazards:    IOError or OSError when the PLC cannot be read.
+        """
         command = read_command(store)
         position, velocity, acceleration = self._generator.step(t, command)
         return {
@@ -40,8 +65,18 @@ class ReplicaCore:
 
 
 class IdsReplica(Node):
+    """ROS node that publishes the replica reference on the monitor domain."""
 
     def __init__(self):
+        """
+        Purpose:    Connects to the PLC mirror, creates the publisher, the alarm subscription and
+                    the scan timer.
+        Input:      None; ROS parameters plc_host, plc_port, scan_period (s), payload_mass (kg),
+                    start (rad), write_alarm_coil.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    A failed connection is retried on each read.
+        """
         super().__init__("ids_replica")
         self.declare_parameter("plc_host", "10.203.20.20")
         self.declare_parameter("plc_port", MODBUS.port)
@@ -71,6 +106,13 @@ class IdsReplica(Node):
         self.get_logger().info("IDS replica reading the trusted PLC mirror on the monitor net")
 
     def _on_alarm(self, msg):
+        """
+        Purpose:    Writes alarm changes to the PLC's IDS alarm coil.
+        Input:      msg std_msgs Bool.
+        Output:     None.
+        Complexity: One Modbus write on change.
+        Hazards:    Write failures are logged, not raised.
+        """
         if bool(msg.data) != self._alarm:
             self._alarm = bool(msg.data)
             if self._write_alarm:
@@ -81,6 +123,13 @@ class IdsReplica(Node):
                     self.get_logger().warn(f"could not write the alarm coil: {error}")
 
     def _scan(self):
+        """
+        Purpose:    One scan: read, rebuild and publish the reference.
+        Input:      None (timer callback).
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    On a read failure it publishes nothing and warns once.
+        """
         now = self.get_clock().now()
         t = now.nanoseconds * UNITS.ns_to_s
         try:
@@ -103,6 +152,13 @@ class IdsReplica(Node):
 
 
 def main(args=None):
+    """
+    Purpose:    Entry point: runs the replica until SIGINT or SIGTERM.
+    Input:      args list or None.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    None.
+    """
     init(args=args)
     stop = StopFlag()
     spin_until_shutdown(IdsReplica(), stop=stop)

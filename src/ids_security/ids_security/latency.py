@@ -1,3 +1,11 @@
+"""
+latency.py
+What:  Round-trip latency maths for the SROS2 overhead probe: the probe payload, the summary
+       statistics and the SROS2-versus-plain comparison table.
+Core:  pack, unpack, summarise, overhead, report_lines
+Shell: none
+"""
+
 import math
 import struct
 
@@ -11,15 +19,38 @@ HEADER = struct.Struct("<QQ")
 
 
 def pack(seq, sent_ns, size):
+    """
+    Purpose:    Builds a probe payload: sequence number and send time, padded to the requested
+                size.
+    Input:      seq int; sent_ns int ns; size int bytes.
+    Output:     bytes of max(size, 16) length.
+    Complexity: O(size).
+    Hazards:    struct.error for negative or too large integers.
+    """
     head = HEADER.pack(seq, sent_ns)
     return head + bytes(max(0, size - len(head)))
 
 
 def unpack(data):
+    """
+    Purpose:    Reads the sequence number and send time back from a payload.
+    Input:      data bytes-like, at least 16 bytes.
+    Output:     (seq int, sent_ns int).
+    Complexity: O(1).
+    Hazards:    struct.error for payloads shorter than the header.
+    """
     return HEADER.unpack_from(bytes(data[: HEADER.size]))
 
 
 def summarise(rtt_ns, sent, cpu_seconds=math.nan, wall_seconds=math.nan):
+    """
+    Purpose:    Summarises round trips: counts, loss, CPU share and latency percentiles.
+    Input:      rtt_ns iterable of int ns; sent int; cpu_seconds float s; wall_seconds float s.
+    Output:     dict with sent, received, lost, cpu_percent and rtt_*_ms values (NaN when nothing
+                came back).
+    Complexity: O(n log n) in the number of samples.
+    Hazards:    cpu_percent is NaN when the wall time is unknown or zero.
+    """
     rtt = np.asarray(rtt_ns, dtype=float) * UNITS.ns_to_ms
     out = {
         "sent": int(sent),
@@ -53,6 +84,13 @@ def summarise(rtt_ns, sent, cpu_seconds=math.nan, wall_seconds=math.nan):
 
 
 def overhead(secure, plain):
+    """
+    Purpose:    Compares the SROS2 and plain summaries key by key.
+    Input:      secure dict; plain dict, both from summarise.
+    Output:     dict of {sros2, plain, difference, ratio} per quantity.
+    Complexity: O(1).
+    Hazards:    ratio is NaN when the plain value is zero or unknown.
+    """
     out = {}
     for key in ("rtt_median_ms", "rtt_p95_ms", "rtt_p99_ms", "rtt_max_ms", "cpu_percent"):
         a, b = secure.get(key, math.nan), plain.get(key, math.nan)
@@ -66,6 +104,13 @@ def overhead(secure, plain):
 
 
 def report_lines(secure, plain, size, rate):
+    """
+    Purpose:    Formats the comparison as a Markdown table for report.md.
+    Input:      secure, plain dict; size int bytes; rate float Hz.
+    Output:     list of str.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     rows = overhead(secure, plain)
     lines = [
         "# SROS2 overhead (probe round trip, plc -> robot -> plc)",

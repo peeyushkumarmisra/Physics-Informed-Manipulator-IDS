@@ -1,3 +1,10 @@
+"""
+test_policy.py
+What:  Tests for ids_security/policy.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
+
 import os
 import sys
 
@@ -10,7 +17,7 @@ from ids_security.policy import (
     allowed,
     dds_topic,
     default_policy_path,
-    load_policy,  # noqa
+    load_policy,
     parse_policy,
     rules,
 )
@@ -82,42 +89,58 @@ REFUSED = [
 
 @pytest.fixture(scope="module")
 def policy():
+    """Purpose: Fixture: the default policy."""
     return load_policy(default_policy_path())
 
 
 def test_shipped_policy_loads_with_three_domains(policy):
+    """Purpose: Checks shipped policy loads with three domains."""
+    # NEGATIVE SPACE
     assert policy.domains == {"cell": 10, "monitor": 20, "probe": 30}
     legit = {e.path for e in policy.in_store("keystore")}
+    # NEGATIVE SPACE
     assert legit == {"/cell/robot", "/cell/plc", "/monitor/ids"}
+    # NEGATIVE SPACE
     assert {e.path for e in policy.in_store("loot")} == {"/attacker/implant", "/attacker/forged"}
+    # NEGATIVE SPACE
     assert policy.enclave("/attacker/forged").ca == "forged"
 
 
 @pytest.mark.parametrize("enclave,domain,action,topic", NEEDS)
 def test_every_node_gets_what_it_uses(policy, enclave, domain, action, topic):
+    """Purpose: Checks every node gets what it uses."""
+    # NEGATIVE SPACE
     assert allowed(policy, policy.enclave(enclave), domain, action, topic)
 
 
 @pytest.mark.parametrize("enclave,domain,action,topic", REFUSED)
 def test_security_relevant_topics_are_refused(policy, enclave, domain, action, topic):
+    """Purpose: Checks security relevant topics are refused."""
+    # NEGATIVE SPACE
     assert not allowed(policy, policy.enclave(enclave), domain, action, topic)
 
 
 def test_rule_order_lets_the_robot_read_what_it_may_not_write(policy):
+    """Purpose: Checks rule order lets the robot read what it may not write."""
     robot = policy.enclave("/cell/robot")
     kinds = [(r.kind, r.domains, bool(r.publish), bool(r.subscribe)) for r in rules(policy, robot)]
+    # NEGATIVE SPACE
     assert kinds[:3] == [
         ("allow_rule", (10,), False, True),
         ("deny_rule", (10,), True, False),
         ("allow_rule", (10,), True, False),
     ]
     for topic in ("/plc/reference", "/attack/truth"):
+        # NEGATIVE SPACE
         assert allowed(policy, robot, CELL, "subscribe", topic)
+        # NEGATIVE SPACE
         assert not allowed(policy, robot, CELL, "publish", topic)
+    # NEGATIVE SPACE
     assert allowed(policy, robot, CELL, "publish", "/robot/reference")
 
 
 def test_a_deny_rule_first_would_block_even_reading_the_topic():
+    """Purpose: Checks a deny rule first would block even reading the topic."""
     p = parse_policy(
         {
             "domains": {"cell": 10},
@@ -127,17 +150,24 @@ def test_a_deny_rule_first_would_block_even_reading_the_topic():
         }
     )
     e = p.enclave("/a/b")
+    # NEGATIVE SPACE
     assert not allowed(p, e, 10, "subscribe", "/x") and not allowed(p, e, 10, "publish", "/x")
+    # NEGATIVE SPACE
     assert allowed(p, e, 10, "publish", "/y")
 
 
 def test_dds_names():
+    """Purpose: Checks dds names."""
+    # NEGATIVE SPACE
     assert dds_topic("/plc/reference") == "rt/plc/reference"
+    # NEGATIVE SPACE
     assert dds_topic("ros_discovery_info") == "ros_discovery_info"
+    # NEGATIVE SPACE
     assert dds_topic("*") == "*"
 
 
 def base():
+    """Purpose: Builds a minimal valid policy."""
     return {
         "domains": {"cell": 10},
         "enclaves": {"/a/b": {"domains": {"cell": {"publish": ["/x"]}}}},
@@ -161,6 +191,7 @@ def base():
     ],
 )
 def test_policy_errors(change, message):
+    """Purpose: Checks policy errors."""
     data = base()
     change(data)
     with pytest.raises(ValueError, match=message):
@@ -168,11 +199,14 @@ def test_policy_errors(change, message):
 
 
 def test_minimal_policy_round_trip(tmp_path):
+    """Purpose: Checks minimal policy round trip."""
     path = tmp_path / "p.yaml"
     path.write_text(yaml.safe_dump(base()))
     p = load_policy(str(path))
     e = p.enclave("/a/b")
+    # NEGATIVE SPACE
     assert allowed(p, e, 10, "publish", "/x") and not allowed(p, e, 10, "publish", "/y")
+    # NEGATIVE SPACE
     assert not allowed(p, e, 11, "publish", "/x")
     with pytest.raises(ValueError):
         allowed(p, e, 10, "relay", "/x")

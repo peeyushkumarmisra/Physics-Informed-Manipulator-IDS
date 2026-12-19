@@ -1,3 +1,11 @@
+"""
+teach_point.py
+What:  Offline teach-point generator: solves IK once and writes the PLC teach and program tables
+       (cell.st, Structured Text) and the soft-PLC teach YAML.
+Core:  counts, serialize_program, simulate, render_st
+Shell: build_from_urdf, main
+"""
+
 import argparse
 import os
 import sys
@@ -11,12 +19,12 @@ sys.path.insert(0, os.path.join(HERE, "..", "src", "ids_experiments"))
 sys.path.insert(0, os.path.join(HERE, "..", "src", "ids_attacks"))
 sys.path.insert(0, os.path.join(HERE, "..", "src", "testbed_params"))
 
-from ids_experiments.sequencer import Command, Dwell, Move, SetContext  # noqa: E402
+from ids_experiments.sequencer import Command, Dwell, Move, SetContext
 from ot_bridge.modbus_map import (
     CellCommand,
     decode_angle,
     DOF,
-    encode_angle,  # noqa: E402
+    encode_angle,
     KIND_DWELL,
     KIND_IDLE,
     KIND_MOVE,
@@ -34,13 +42,35 @@ ATTACH, DETACH, SEAT = PARAMS.gripper_actions
 
 
 def counts(q):
+    """
+    Purpose:    Encodes joint angles as register counts.
+    Input:      q sequence of float rad.
+    Output:     list of int.
+    Complexity: O(dof).
+    Hazards:    None.
+    """
     return [encode_angle(x) for x in q]
 
 
 def serialize_program(start, program):
+    """
+    Purpose:    Turns a sequencer program into teach points and program steps as the PLC stores
+                them.
+    Input:      start sequence of float rad; program list of Move, Dwell, SetContext or Command.
+    Output:     dict with start, teach and steps.
+    Complexity: O(steps * teach).
+    Hazards:    Identical targets share one teach point.
+    """
     teach = []
 
     def teach_index(target):
+        """
+        Purpose:    Gives the teach point index of a target, adding it when new.
+        Input:      target sequence of float rad.
+        Output:     int.
+        Complexity: O(teach).
+        Hazards:    None.
+        """
         key = counts(target)
         if key not in teach:
             teach.append(key)
@@ -71,6 +101,14 @@ def serialize_program(start, program):
 
 
 def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
+    """
+    Purpose:    Runs the serialized program scan by scan as the PLC would, for checking it against
+                the Python sequencer.
+    Input:      serialized dict; scan_period float s; passes int (0 repeats forever).
+    Output:     list of CellCommand, one per scan.
+    Complexity: O(scans).
+    Hazards:    passes=0 never returns.
+    """
     start = np.array([decode_angle(r) for r in serialized["start"]], dtype=float)
     teach = [np.array([decode_angle(r) for r in t], dtype=float) for t in serialized["teach"]]
     steps = serialized["steps"]
@@ -134,6 +172,13 @@ def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
 
 
 def render_st(serialized):
+    """
+    Purpose:    Renders the serialized program as the cell_sequencer Structured Text program.
+    Input:      serialized dict.
+    Output:     str.
+    Complexity: O(steps + teach).
+    Hazards:    None.
+    """
     teach = serialized["teach"]
     steps = serialized["steps"]
     start = serialized["start"]
@@ -289,6 +334,16 @@ def build_from_urdf(
     approach_time,
     dwell,
 ):
+    """
+    Purpose:    Solves the stations by IK on the URDF and builds the pick-and-place program and
+                teach YAML.
+    Input:      urdf_path str; start array rad; source, destination (x, y) m; hover, grab, drop
+                float m; places sequence of (x, y) or None; payload_mass float kg; travel_time,
+                approach_time, dwell float s.
+    Output:     (program list, teach_yaml dict).
+    Complexity: O(IK solves).
+    Hazards:    None.
+    """
     from ot_bridge.soft_plc import build_program, stations_from_urdf
 
     with open(urdf_path) as f:
@@ -310,6 +365,13 @@ def build_from_urdf(
 
 
 def main(argv=None):
+    """
+    Purpose:    Command: write cell.st and teach.yaml.
+    Input:      argv list of str or None.
+    Output:     int exit code.
+    Complexity: O(IK solves + steps).
+    Hazards:    Overwrites both output files.
+    """
     parser = argparse.ArgumentParser(
         description="Offline teach-point generator: solve IK once and emit the PLC teach/program "
         "tables (ST) and a soft-PLC teach YAML."

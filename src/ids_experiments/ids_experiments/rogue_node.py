@@ -1,3 +1,12 @@
+"""
+rogue_node.py
+What:  The rogue publisher: injects falsified references on the PLC topic, tampered copies of
+       trusted samples while an attack is active and a blind pose when the trusted stream is quiet,
+       and publishes the ground truth.
+Core:  truth_message
+Shell: RogueInjector, main
+"""
+
 from rclpy.node import Node
 
 from ids_attacks.library import AttackSchedule
@@ -15,6 +24,13 @@ UNITS = load("common", "units")
 
 
 def truth_message(header, truth):
+    """
+    Purpose:    Builds the AttackTruth message for one injected sample.
+    Input:      header std_msgs Header; truth Truth.
+    Output:     AttackTruth.
+    Complexity: O(dof).
+    Hazards:    None.
+    """
     msg = AttackTruth()
     msg.header = header
     msg.implant_active = True
@@ -27,8 +43,17 @@ def truth_message(header, truth):
 
 
 class RogueInjector(Node):
+    """ROS node that eavesdrops on the trusted reference and injects its own samples."""
 
     def __init__(self, clock=None):
+        """
+        Purpose:    Reads the scenario and topics from ROS parameters and creates the publishers,
+                    subscription and timer.
+        Input:      clock callable returning s, or None for the node clock.
+        Output:     None.
+        Complexity: O(attacks).
+        Hazards:    A missing or invalid scenario file raises during start-up.
+        """
         super().__init__("rogue")
         self.declare_parameter("scenario_file", "")
         self.declare_parameter("listen_topic", "/plc/reference")
@@ -79,11 +104,27 @@ class RogueInjector(Node):
         )
 
     def _publish(self, msg, kind):
+        """
+        Purpose:    Marks a sample as rogue and publishes it.
+        Input:      msg JointReference; kind str, report counter name.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         msg.header.frame_id = MARK
         self._target.publish(msg)
         self.report.count(kind)
 
     def _on_trusted(self, msg):
+        """
+        Purpose:    Tampers with a trusted sample while an attack is active and injects the copy
+                    with its truth.
+        Input:      msg JointReference.
+        Output:     None.
+        Complexity: O(dof + history).
+        Hazards:    Its own samples (marked rogue) are counted and ignored, so it never attacks
+                    itself.
+        """
         if msg.header.frame_id == MARK:
             self.report.count("own_samples_seen")
             return
@@ -109,6 +150,14 @@ class RogueInjector(Node):
         self._truth.publish(truth_message(out.header, truth))
 
     def _tick(self):
+        """
+        Purpose:    Injects the blind pose when the trusted stream has been quiet for blind_after
+                    seconds.
+        Input:      None (timer callback).
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    None.
+        """
         quiet = self._last_wall is None or self._wall() - self._last_wall > self._blind_after
         if self._blind and quiet:
             out = JointReference()
@@ -126,6 +175,14 @@ class RogueInjector(Node):
 
 
 def main(args=None):
+    """
+    Purpose:    Entry point: runs the rogue node until SIGINT or SIGTERM and writes the final
+                report.
+    Input:      args list or None.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    The final report is written even when spinning fails.
+    """
     init(args=args)
     stop = StopFlag()
     node = RogueInjector()

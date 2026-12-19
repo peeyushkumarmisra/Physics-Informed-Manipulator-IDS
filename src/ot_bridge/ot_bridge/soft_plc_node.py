@@ -1,3 +1,11 @@
+"""
+soft_plc_node.py
+What:  Command that runs the Python soft PLC: the same sequencer as the OpenPLC program, serving
+       the Modbus map.
+Core:  none
+Shell: load_stations, main
+"""
+
 import argparse
 import sys
 
@@ -17,6 +25,13 @@ HOME = list(ROBOT.home_rad)
 
 
 def load_stations(path):
+    """
+    Purpose:    Reads the teach-point file written by plc/teach_point.py.
+    Input:      path str.
+    Output:     (start (7,) rad, stations dict, places tuple or None, payload_mass float kg).
+    Complexity: O(file size).
+    Hazards:    OSError, yaml.YAMLError or KeyError for missing stations.
+    """
     with open(path) as f:
         data = yaml.safe_load(f)
     start = np.array(data.get("start", HOME), dtype=float)
@@ -30,6 +45,13 @@ def load_stations(path):
 
 
 def main(argv=None):
+    """
+    Purpose:    Builds the program and serves it until stopped.
+    Input:      argv list or None.
+    Output:     int exit code 0.
+    Complexity: Runs until stopped.
+    Hazards:    Binding port 502 needs root or NET_BIND_SERVICE.
+    """
     parser = argparse.ArgumentParser(
         description="Python soft-PLC: runs the discrete sequencer and serves the Modbus map "
         "(a comment-compatible stand-in for the OpenPLC ST program)."

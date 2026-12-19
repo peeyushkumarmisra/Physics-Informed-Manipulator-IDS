@@ -1,3 +1,10 @@
+"""
+make_keystore.py
+What:  Command that creates or updates the cell's SROS2 keystore from the policy file.
+Core:  none
+Shell: parse_args, main
+"""
+
 import argparse
 import sys
 
@@ -6,6 +13,13 @@ from ids_security.policy import load_policy
 
 
 def parse_args(argv=None):
+    """
+    Purpose:    Reads the command line.
+    Input:      argv list or None.
+    Output:     argparse.Namespace with out, policy and force.
+    Complexity: O(arguments).
+    Hazards:    SystemExit on bad arguments.
+    """
     parser = argparse.ArgumentParser(
         description="Create or update the SROS2 keystore of the cell from the policy file."
     )
@@ -18,6 +32,13 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    """
+    Purpose:    Builds the keystore and prints what was created, kept or removed.
+    Input:      argv list or None.
+    Output:     int exit code 0.
+    Complexity: One key pair and certificate per new enclave.
+    Hazards:    --force deletes the keystore first, so every container needs the new files.
+    """
     args = parse_args(argv)
     manifest = build_keystore(load_policy(args.policy), args.out, force=args.force)
     authority = manifest["authority"]

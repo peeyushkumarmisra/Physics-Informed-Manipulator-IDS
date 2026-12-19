@@ -1,3 +1,12 @@
+"""
+modbus_map.py
+What:  The Modbus register map shared by the PLC program, the robot gateway, the soft PLC, the IDS
+       replica and the attacker: command and status registers, coils, and joint angles as 16-bit
+       counts (q_counts = (q + offset) * scale).
+Core:  _clip_u16, encode_angle, decode_angle, CellCommand, poison_registers
+Shell: none
+"""
+
 from dataclasses import dataclass, field
 from typing import List
 
@@ -42,19 +51,46 @@ MOVE_DURATION_MAX_MS = PARAMS.move_duration_max_ms
 
 
 def _clip_u16(value):
+    """
+    Purpose:    Keeps a value inside one 16-bit register.
+    Input:      value int-like.
+    Output:     int, 0..65535.
+    Complexity: O(1).
+    Hazards:    Wraps instead of saturating; callers clamp first where it matters.
+    """
     return int(value) & MODBUS.u16_max
 
 
 def encode_angle(q):
+    """
+    Purpose:    Converts a joint angle to register counts.
+    Input:      q float rad.
+    Output:     int counts, clamped to 0..65535.
+    Complexity: O(1).
+    Hazards:    Angles outside the encodable range are clamped silently.
+    """
     return _clip_u16(max(0, min(MODBUS.u16_max, int(round((float(q) + Q_OFFSET) * Q_SCALE)))))
 
 
 def decode_angle(reg):
+    """
+    Purpose:    Converts register counts back to a joint angle.
+    Input:      reg int counts.
+    Output:     float rad.
+    Complexity: O(1).
+    Hazards:    Resolution is 1 / scale rad.
+    """
     return (int(reg) & MODBUS.u16_max) / Q_SCALE - Q_OFFSET
 
 
+# TYPED
 @dataclass
 class CellCommand:
+    """
+    One command block as the PLC writes it: sequence, step, kind, duration, context, gripper,
+    passes, finished and the joint target.
+    """
+
     seq: int = 0
     step: int = 0
     kind: int = KIND_IDLE
@@ -66,6 +102,13 @@ class CellCommand:
     q_target: np.ndarray = field(default_factory=lambda: np.zeros(DOF))
 
     def to_registers(self):
+        """
+        Purpose:    Encodes the command into holding registers.
+        Input:      None.
+        Output:     list of int, COMMAND_REGISTERS long.
+        Complexity: O(dof).
+        Hazards:    The move duration is capped at the largest encodable value.
+        """
         regs = [0] * COMMAND_REGISTERS
         regs[REG_SEQ] = _clip_u16(self.seq)
         regs[REG_STEP] = _clip_u16(self.step)
@@ -82,6 +125,13 @@ class CellCommand:
 
     @classmethod
     def from_registers(cls, regs):
+        """
+        Purpose:    Decodes holding registers into a command.
+        Input:      regs sequence of int, at least COMMAND_REGISTERS long.
+        Output:     CellCommand.
+        Complexity: O(dof).
+        Hazards:    IndexError for short register lists.
+        """
         target = np.array([decode_angle(regs[REG_QTARGET + j]) for j in range(DOF)])
         return cls(
             seq=regs[REG_SEQ],
@@ -97,6 +147,13 @@ class CellCommand:
 
 
 def poison_registers(regs: List[int], joint_index: int, delta_rad: float):
+    """
+    Purpose:    Shifts one joint target inside a register block, as the payload-poison attack does.
+    Input:      regs list of int; joint_index int, 0-based; delta_rad float rad.
+    Output:     list of int, a modified copy.
+    Complexity: O(len(regs)).
+    Hazards:    The shifted value is clamped to the register range.
+    """
     out = list(regs)
     out[REG_QTARGET + joint_index] = _clip_u16(
         max(

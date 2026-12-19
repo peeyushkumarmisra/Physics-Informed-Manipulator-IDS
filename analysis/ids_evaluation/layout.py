@@ -1,12 +1,12 @@
-# =============================================================================
-#  layout.py - column layouts shared by every module
-# -----------------------------------------------------------------------------
-#  One place that says which column of an exported array holds what: the IDS status
-#  (42 columns, one row per window), the trusted reference (25), the measurement (24),
-#  the attack truth (6), the friction truth (15) and the ids_replay output (57).
-#  Why it matters: export, replay, metrics and plots must agree exactly, or a latency
-#  would be measured on the wrong joint.
-# =============================================================================
+"""
+layout.py
+What:  Column layouts shared by every module: the IDS status (one row per window), the trusted
+       reference, the measurement, the attack truth, the friction truth and the ids_replay output.
+       Export, replay, metrics and plots must agree exactly, or a latency would be measured on the
+       wrong joint.
+Core:  mask_bits, joints_of, joint_label, kind_index, kind_name, status_from_replay, pad_status
+Shell: none
+"""
 
 import numpy as np
 from testbed_params import load
@@ -28,11 +28,8 @@ KINDS = (
     "coordinated",
     "drift_mimic",
 )
-# The two live IDS instances recorded in every run.
 INSTANCES = {"v2": "/ids/status", "thesis": "/ids_thesis/status"}
 
-# Status row: mode, alarm, latched, primary joint, alarm mask, NIS, then 7 values each of
-#             disturbance, fast, slow and command statistics, friction estimate, and the limit.
 MODE, ALARM, LATCHED, PRIMARY, MASK, NIS = PARAMS.status_scalar_columns
 DISTURBANCE = slice(PARAMS.disturbance_columns, PARAMS.disturbance_columns_end)
 FAST = slice(PARAMS.fast_columns, PARAMS.fast_columns_end)
@@ -45,7 +42,6 @@ ARMED = PARAMS.mode_armed
 
 REFERENCE_COLUMNS = REPLAY_LAYOUT.reference_columns
 MEASUREMENT_COLUMNS = REPLAY_LAYOUT.measurement_columns
-# Attack truth row: t, active, event id, joint bit mask, magnitude, kind index.
 ATTACK_COLUMNS = PARAMS.attack_columns
 FRICTION_TRUTH_COLUMNS = PARAMS.friction_truth_columns
 
@@ -67,29 +63,70 @@ REPLAY_COLUMNS = REPLAY_LAYOUT.replay_columns
 
 
 def mask_bits(flags):
+    """
+    Purpose:    Packs per-joint flags into a bit mask.
+    Input:      flags iterable of bool, joint a1 first.
+    Output:     int.
+    Complexity: O(dof).
+    Hazards:    None.
+    """
     return sum(1 << i for i, f in enumerate(flags) if f)
 
 
 def joints_of(bits):
+    """
+    Purpose:    Unpacks a bit mask into 0-based joint numbers.
+    Input:      bits int or float.
+    Output:     tuple of int.
+    Complexity: O(dof).
+    Hazards:    None.
+    """
     return tuple(i for i in range(DOF) if int(bits) >> i & 1)
 
 
 def joint_label(joints):
+    """
+    Purpose:    Formats joints for tables, such as a2+a4.
+    Input:      joints iterable of 0-based int.
+    Output:     str, "-" for none.
+    Complexity: O(joints).
+    Hazards:    None.
+    """
     return "+".join(f"a{j + 1}" for j in joints) if joints else "-"
 
 
 def kind_index(kind):
+    """
+    Purpose:    Encodes an attack kind as a number for the truth array.
+    Input:      kind str.
+    Output:     float, -1.0 for unknown kinds.
+    Complexity: O(kinds).
+    Hazards:    None.
+    """
     return float(KINDS.index(kind)) if kind in KINDS else -1.0
 
 
 def kind_name(index):
+    """
+    Purpose:    Decodes an attack kind number.
+    Input:      index float or int.
+    Output:     str, unknown when out of range.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     i = int(index)
     return KINDS[i] if 0 <= i < len(KINDS) else "unknown"
 
 
-# Turn ids_replay output into the status layout, so live and replayed detectors are scored by
-# the same code.
 def status_from_replay(windows, limit):
+    """
+    Purpose:    Converts ids_replay output into the status layout, so live and replayed detectors
+                are scored by the same code.
+    Input:      windows (n, REPLAY_COLUMNS) float; limit float, the alarm limit to record.
+    Output:     (t (n,) float s, status (n, STATUS_COLUMNS) float).
+    Complexity: O(n * dof).
+    Hazards:    IndexError for arrays with too few columns.
+    """
     w = np.asarray(windows, dtype=float)
     out = np.zeros((len(w), STATUS_COLUMNS))
     out[:, MODE] = w[:, R_MODE]
@@ -107,8 +144,14 @@ def status_from_replay(windows, limit):
     return w[:, R_T].copy(), out
 
 
-# v1.2 exports have 41 columns (no limit); add an unknown limit column.
 def pad_status(status):
+    """
+    Purpose:    Accepts status arrays from older exports without a limit column, adding NaN.
+    Input:      status array (n, STATUS_COLUMNS or one less).
+    Output:     (n, STATUS_COLUMNS) float.
+    Complexity: O(n).
+    Hazards:    ValueError for any other shape.
+    """
     s = np.asarray(status, dtype=float)
     if s.ndim != 2 or s.shape[1] not in (STATUS_COLUMNS - 1, STATUS_COLUMNS):
         raise ValueError(f"status arrays need {STATUS_COLUMNS} columns")

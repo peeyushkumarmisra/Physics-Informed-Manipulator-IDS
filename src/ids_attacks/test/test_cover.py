@@ -1,10 +1,9 @@
-# =============================================================================
-#  test_cover.py - the cover hides the attack's torque exactly
-# -----------------------------------------------------------------------------
-#  A model of the controller computes the torque for the falsified and the trusted
-#  setpoint; after the cover the report must equal the trusted one for step, ramp and
-#  sine at several delays. Clean samples pass unchanged; the history stays bounded.
-# =============================================================================
+"""
+test_cover.py
+What:  Tests for ids_attacks/cover.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
 
 import numpy as np
 import pytest
@@ -18,6 +17,9 @@ HOLD = 0.05
 
 
 def controller_torque(sample_q, sample_v, stamp, t, q, v):
+    """
+    Purpose: Models the controller's hold-last-sample torque, to check the cover attack against it.
+    """
     dt = t - stamp
     if dt > HOLD:
         ref_q, ref_v = sample_q + sample_v * HOLD, np.zeros(7)
@@ -29,6 +31,7 @@ def controller_torque(sample_q, sample_v, stamp, t, q, v):
 @pytest.mark.parametrize("kind,magnitude", [("step", 0.02), ("ramp", 0.001), ("sine", 0.01)])
 @pytest.mark.parametrize("dt", [0.0, 0.004, 0.009, 0.08])
 def test_cover_reports_the_torque_of_the_trusted_reference(kind, magnitude, dt):
+    """Purpose: Checks cover reports the torque of the trusted reference."""
     schedule = AttackSchedule([make_attack(1, kind, (3,), magnitude, 0.0, 10.0, frequency=0.5)])
     cover = TorqueCover()
     stamp = 2.0
@@ -44,6 +47,7 @@ def test_cover_reports_the_torque_of_the_trusted_reference(kind, magnitude, dt):
 
 
 def test_unknown_or_clean_samples_are_reported_unchanged():
+    """Purpose: Checks unknown or clean samples are reported unchanged."""
     cover = TorqueCover()
     effort = np.arange(7.0)
     np.testing.assert_array_equal(cover.falsify(effort, 5, 1.0), effort)
@@ -52,8 +56,11 @@ def test_unknown_or_clean_samples_are_reported_unchanged():
 
 
 def test_history_is_bounded():
+    """Purpose: Checks history is bounded."""
     cover = TorqueCover(history=3)
     for seq in range(10):
         cover.remember(seq, float(seq), np.ones(7), np.zeros(7))
+    # NEGATIVE SPACE
     assert not np.any(cover.offset_torque(0, 0.0))
+    # NEGATIVE SPACE
     assert np.all(cover.offset_torque(9, 9.0) > 0.0)

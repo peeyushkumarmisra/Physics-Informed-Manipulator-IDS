@@ -1,6 +1,9 @@
-# =============================================================================
-#  test_pipeline.py - training, held-out scoring and replay fidelity
-# =============================================================================
+"""
+test_pipeline.py
+What:  Tests for ids_evaluation/pipeline.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
 
 import json
 import math
@@ -12,16 +15,21 @@ from ids_evaluation import layout, pipeline
 
 
 def test_live_series_uses_export_limits(make_export):
+    """Purpose: Checks live series uses export limits."""
     export = make_export()
     series = pipeline.live_series(export)
+    # NEGATIVE SPACE
     assert [s.name for s in series] == ["v2", "thesis"]
+    # NEGATIVE SPACE
     assert series[0].limit == 1.0 and series[0].t[0] == 0.0
     export["limits"] = np.full(4, np.nan)
     series = pipeline.live_series(export)
+    # NEGATIVE SPACE
     assert series[0].limit == 1.0
 
 
 def test_evaluate_and_held_out(make_export):
+    """Purpose: Checks evaluate and held out."""
     export = make_export(
         duration=120.0,
         events=[(1, "step", (3,), 0.02, 60.0, 70.0)],
@@ -29,22 +37,31 @@ def test_evaluate_and_held_out(make_export):
     )
     events, results = pipeline.evaluate(export, pipeline.live_series(export))
     v2 = results[0]
+    # NEGATIVE SPACE
     assert v2.events[0].detected and math.isclose(v2.events[0].latency, 0.05, abs_tol=1e-6)
+    # NEGATIVE SPACE
     assert len(v2.false_alarms) == 1
     _, results = pipeline.evaluate(export, pipeline.live_series(export), after=30.0)
+    # NEGATIVE SPACE
     assert results[0].false_alarms == []
+    # NEGATIVE SPACE
     assert results[0].detection_start > 30.0
 
 
 def test_crop_and_training_end(make_export):
+    """Purpose: Checks crop and training end."""
     export = make_export(duration=60.0)
     cropped = pipeline.crop(export, 20.0)
+    # NEGATIVE SPACE
     assert cropped["reference"][-1, 0] <= pipeline.start_of(export) + 20.0
+    # NEGATIVE SPACE
     assert len(cropped["measurement"]) < len(export["measurement"])
+    # NEGATIVE SPACE
     assert pipeline.training_end(120.0) == 123.0
 
 
 def test_residual_baselines_detect_a_shift(make_export):
+    """Purpose: Checks residual baselines detect a shift."""
     train = make_export(duration=150.0, seed=1, run="nominal_s1")
     test = make_export(
         duration=150.0,
@@ -54,29 +71,39 @@ def test_residual_baselines_detect_a_shift(make_export):
         disturbance_shift=[(3, 130.0, 140.0, 8.0)],
     )
     out, limits = pipeline.residual_baselines(train, [train, test], 123.0)
+    # NEGATIVE SPACE
     assert set(limits) == {"static", "ewma"}
     for s in out["nominal_s1"]:
         held = pipeline.held_out(s, 123.0)
+        # NEGATIVE SPACE
         assert not (held.status[held.t <= 123.0, layout.ALARM] > 0).any()
     _, results = pipeline.evaluate(test, out["step_a4_s1"])
     for r in results:
+        # NEGATIVE SPACE
         assert r.events[0].detected and r.events[0].attributed
+        # NEGATIVE SPACE
         assert r.events[0].latency < 0.2
 
 
 def test_residual_baselines_need_training_data(make_export):
+    """Purpose: Checks residual baselines need training data."""
     short = make_export(duration=4.0)
     with pytest.raises(ValueError):
         pipeline.residual_baselines(short, [short], 123.0)
 
 
 def test_replay_fidelity(make_export):
+    """Purpose: Checks replay fidelity."""
     export = make_export()
     live = pipeline.live_series(export)[0]
     f = pipeline.replay_fidelity(live, live)
+    # NEGATIVE SPACE
     assert f["matched"] == f["live"]
+    # NEGATIVE SPACE
     assert max(f["relative_rms"]) == 0.0 and f["agree_fraction"] == 1.0
+    # NEGATIVE SPACE
     assert np.allclose(f["correlation"], 1.0)
+    # NEGATIVE SPACE
     assert (
         pipeline.replay_fidelity(live, pipeline.Series("x", live.t + 1000.0, live.status, 1.0))
         is None
@@ -84,32 +111,42 @@ def test_replay_fidelity(make_export):
 
 
 def test_saturated_runs_are_dropped(make_export):
+    """Purpose: Checks saturated runs are dropped."""
     ok = make_export(run="a_s1")
     bad = make_export(run="b_s1")
     bad["summary"] = np.array(
         json.dumps({"warnings": ["torque at an effort limit in 5.0% of measurement windows"]})
     )
+    # NEGATIVE SPACE
     assert pipeline.saturated(bad) and not pipeline.saturated(ok)
     kept, dropped = pipeline.keep_runs([ok, bad])
+    # NEGATIVE SPACE
     assert [pipeline.run_name(e) for e in kept] == ["a_s1"] and dropped == ["b_s1"]
+    # NEGATIVE SPACE
     assert len(pipeline.keep_runs([ok, bad], include_saturated=True)[0]) == 2
 
 
 def test_expand_and_is_run_dir(tmp_path):
+    """Purpose: Checks expand and is run dir."""
     run = tmp_path / "campaign" / "20261120-101010_nominal_s1"
     (run / "bag").mkdir(parents=True)
     (run / "summary.yaml").write_text("status: complete\n")
     (tmp_path / "campaign" / "notes").mkdir()
+    # NEGATIVE SPACE
     assert pipeline.expand([str(tmp_path / "campaign")]) == [str(run)]
+    # NEGATIVE SPACE
     assert pipeline.expand([str(run)]) == [str(run)]
 
 
 def test_legacy_scenarios_from_campaign():
+    """Purpose: Checks legacy scenarios from campaign."""
     import os
 
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, "..", "..", "src", "ids_bringup", "config", "campaign.yaml")
     pytest.importorskip("ids_bringup.campaign")
     out = pipeline.legacy_scenarios(["step_a4_s1", "nominal_s1", "unknown_s1"], path)
+    # NEGATIVE SPACE
     assert out["step_a4_s1"]["attacks"][0]["joint"] == 4
+    # NEGATIVE SPACE
     assert "unknown_s1" not in out

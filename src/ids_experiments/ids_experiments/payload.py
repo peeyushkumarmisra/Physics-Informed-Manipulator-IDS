@@ -1,23 +1,37 @@
+"""
+payload.py
+What:  The workpiece the robot carries: a cube whose mass and inertia must match the payload the
+       controller and the IDS assume (iiwa_control_law defaultPayload).
+Core:  cube_inertia, payload_sdf
+Shell: none
+"""
+
 from testbed_params import load
 
 PAYLOAD = load("common", "payload")
-# =============================================================================
-#  payload.py - the workpiece the robot carries
-# -----------------------------------------------------------------------------
-#  A 0.1 m cube of the given mass (5 kg in the experiments). Its inertia must match
-#  the payload the controller and the IDS assume (iiwa_control_law defaultPayload).
-# =============================================================================
 
 CUBE_SIZE = PAYLOAD.size_m
 
 
-# Solid cube: I = m * s^2 / 6 about each axis.
 def cube_inertia(mass, size=CUBE_SIZE):
+    """
+    Purpose:    Gives the cube's moment of inertia about each axis, I = m * s^2 / 6.
+    Input:      mass float kg; size float m, edge length.
+    Output:     float kg*m^2.
+    Complexity: O(1).
+    Hazards:    No check for negative mass or size.
+    """
     return mass * 2.0 * size * size / 12.0
 
 
-# SDF model spawned into Gazebo once at start-up.
 def payload_sdf(mass, name="payload", link="cube_link", size=CUBE_SIZE):
+    """
+    Purpose:    Builds the SDF model of the payload that Gazebo spawns once at start-up.
+    Input:      mass float kg; name str, model name; link str, link name; size float m.
+    Output:     str, a complete SDF document.
+    Complexity: O(1).
+    Hazards:    Names are inserted unescaped; they must be valid XML attribute values.
+    """
     inertia = cube_inertia(mass, size)
     box = f"<geometry><box><size>{size} {size} {size}</size></box></geometry>"
     return (

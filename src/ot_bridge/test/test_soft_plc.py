@@ -1,3 +1,10 @@
+"""
+test_soft_plc.py
+What:  Tests for ot_bridge/soft_plc.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
+
 import numpy as np
 
 from ids_experiments.sequencer import shuttle_program
@@ -9,7 +16,10 @@ START = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
 
 
 def _program():
+    """Purpose: Builds a pick-and-place program between two random stations."""
+
     def station(seed):
+        """Purpose: Builds a random station near the start pose."""
         r = np.random.default_rng(seed)
         base = START + r.uniform(-0.4, 0.4, 7)
         return {
@@ -22,17 +32,21 @@ def _program():
 
 
 def test_soft_plc_writes_a_fresh_sequence_each_scan():
+    """Purpose: Checks soft plc writes a fresh sequence each scan."""
     store = LocalStore()
     plc = PlcCore(START, _program(), passes=1)
     seqs = []
     for _ in range(50):
         command = plc.scan(store)
         seqs.append(command.seq)
+        # NEGATIVE SPACE
         assert len(store.read_holding(0, COMMAND_REGISTERS)) == COMMAND_REGISTERS
+    # NEGATIVE SPACE
     assert seqs == list(range(1, 51))
 
 
 def test_alarm_coil_pauses_the_plc_and_asserts_safe_stop():
+    """Purpose: Checks alarm coil pauses the plc and asserts safe stop."""
     store = LocalStore()
     plc = PlcCore(START, _program(), passes=0)
     for _ in range(500):
@@ -41,20 +55,29 @@ def test_alarm_coil_pauses_the_plc_and_asserts_safe_stop():
     store.write_coil(COIL_IDS_ALARM, True)
     for _ in range(300):
         command = plc.scan(store)
+    # NEGATIVE SPACE
     assert plc.paused
+    # NEGATIVE SPACE
     assert store.read_coil(COIL_SAFE_STOP)
+    # NEGATIVE SPACE
     assert command.kind == KIND_DWELL
+    # NEGATIVE SPACE
     assert abs(plc.clock - clock_before) < 1e-12
     store.write_coil(COIL_IDS_ALARM, False)
     plc.scan(store)
+    # NEGATIVE SPACE
     assert not plc.paused and not store.read_coil(COIL_SAFE_STOP)
+    # NEGATIVE SPACE
     assert plc.clock > clock_before
 
 
 def test_soft_plc_completes_the_program():
+    """Purpose: Checks soft plc completes the program."""
     store = LocalStore()
     plc = PlcCore(START, _program(), passes=1)
     for _ in range(6000):
         plc.scan(store)
+    # NEGATIVE SPACE
     assert plc.finished
+    # NEGATIVE SPACE
     assert read_command(store).finished == 1

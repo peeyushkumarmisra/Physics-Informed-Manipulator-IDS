@@ -1,3 +1,11 @@
+"""
+trajectory_generator.py
+What:  The robot-side trajectory generator: turns the PLC's discrete command (move to a target in a
+       given time, or hold) into a smooth quintic reference every scan.
+Core:  TrajectoryGenerator.step
+Shell: none
+"""
+
 import numpy as np
 
 from ids_experiments.trajectory import quintic
@@ -9,8 +17,16 @@ UNITS = load("common", "units")
 
 
 class TrajectoryGenerator:
+    """Follows PLC commands step by step from the held pose."""
 
     def __init__(self, start):
+        """
+        Purpose:    Starts holding a joint position.
+        Input:      start (7,) float rad.
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    None.
+        """
         self._hold = np.asarray(start, dtype=float).copy()
         self._from = self._hold.copy()
         self._step = None
@@ -18,9 +34,24 @@ class TrajectoryGenerator:
 
     @property
     def hold(self):
+        """
+        Purpose:    Gives the pose currently held.
+        Input:      None.
+        Output:     (7,) float rad, a copy.
+        Complexity: O(dof).
+        Hazards:    None.
+        """
         return self._hold.copy()
 
     def step(self, t, command):
+        """
+        Purpose:    Gives the reference for one scan of the current command; a new step number
+                    starts a new move from the held pose.
+        Input:      t float s; command CellCommand.
+        Output:     (position, velocity, acceleration), each (7,) float.
+        Complexity: O(dof).
+        Hazards:    Non-move commands jump the hold to the target at once.
+        """
         target = np.asarray(command.q_target, dtype=float)
         if command.step != self._step:
             self._step = command.step

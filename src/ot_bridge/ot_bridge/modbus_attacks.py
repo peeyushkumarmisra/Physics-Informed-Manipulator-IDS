@@ -1,3 +1,12 @@
+"""
+modbus_attacks.py
+What:  Attacks on the Modbus command block: setpoint attacks from the attack library applied to the
+       joint targets, payload-context poisoning, and freezing or replaying whole register blocks.
+Core:  PayloadPoison, BlockAttack, ModbusAttacker.transform, ModbusAttacker._apply_block,
+       attacker_from_scenario
+Shell: none
+"""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -11,19 +20,32 @@ MODBUS = load("common", "modbus")
 NUMERICS = load("common", "numerics")
 
 
+# TYPED
 @dataclass(frozen=True)
 class PayloadPoison:
+    """Forces the payload context register to a value for a while."""
+
     event_id: int
     start: float
     duration: float
     value: int
 
     def active(self, t):
+        """
+        Purpose:    Tells whether the poison applies at time t.
+        Input:      t float s.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.start <= t < self.start + self.duration
 
 
+# TYPED
 @dataclass(frozen=True)
 class BlockAttack:
+    """Freezes or replays the whole command block for a while."""
+
     event_id: int
     kind: str
     start: float
@@ -31,20 +53,51 @@ class BlockAttack:
     period: float = PARAMS.block_period_s
 
     def active(self, t):
+        """
+        Purpose:    Tells whether the block attack applies at time t.
+        Input:      t float s.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.start <= t < self.start + self.duration
 
 
 def _payload_truth(event_id):
+    """
+    Purpose:    Ground truth for a payload-poison sample.
+    Input:      event_id int.
+    Output:     Truth.
+    Complexity: O(dof).
+    Hazards:    None.
+    """
     return Truth(True, "payload_poison", (False,) * DOF, 0.0, event_id)
 
 
 def _block_truth(attack):
+    """
+    Purpose:    Ground truth for a frozen or replayed sample.
+    Input:      attack BlockAttack.
+    Output:     Truth.
+    Complexity: O(dof).
+    Hazards:    None.
+    """
     return Truth(True, f"modbus_{attack.kind}", (False,) * DOF, 0.0, attack.event_id)
 
 
 class ModbusAttacker:
+    """Rewrites the command registers the robot reads, as the attacker proxy forwards them."""
 
     def __init__(self, schedule=None, payload=None, block=None):
+        """
+        Purpose:    Sets the attacks and the replay recording window (one period before the block
+                    attack).
+        Input:      schedule AttackSchedule or None; payload PayloadPoison or None; block
+                    BlockAttack or None.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         self._schedule = schedule if schedule is not None else AttackSchedule()
         self._payload = payload
         self._block = block
@@ -53,6 +106,13 @@ class ModbusAttacker:
         self._record_window = (block.start - block.period, block.start) if block else None
 
     def transform(self, t, registers):
+        """
+        Purpose:    Gives the registers to forward at time t and their ground truth.
+        Input:      t float s; registers sequence of int.
+        Output:     (list of int, Truth).
+        Complexity: O(registers + history).
+        Hazards:    A block attack overrides the setpoint and payload attacks while it is active.
+        """
         registers = list(registers)
         if self._block is not None and self._block.kind == "replay":
             if self._record_window[0] <= t < self._block.start:
@@ -71,6 +131,13 @@ class ModbusAttacker:
         return out, truth
 
     def _apply_block(self, t, registers):
+        """
+        Purpose:    Freezes the first block seen, or loops the recorded window.
+        Input:      t float s; registers list of int.
+        Output:     (list of int, Truth).
+        Complexity: O(recorded samples).
+        Hazards:    A replay with nothing recorded forwards the live registers.
+        """
         if self._block.kind == "freeze":
             if self._frozen is None:
                 self._frozen = list(registers)
@@ -91,6 +158,13 @@ class ModbusAttacker:
 
 
 def attacker_from_scenario(scenario):
+    """
+    Purpose:    Builds the attacker from a scenario's setpoint and Modbus attacks.
+    Input:      scenario Scenario or any object with attacks and modbus_attacks.
+    Output:     ModbusAttacker.
+    Complexity: O(attacks).
+    Hazards:    Only the last payload and the last block attack are kept.
+    """
     schedule = AttackSchedule(list(getattr(scenario, "attacks", ()) or ()))
     payload = None
     block = None

@@ -1,9 +1,9 @@
-# =============================================================================
-#  conftest.py - synthetic exports for the tests
-# -----------------------------------------------------------------------------
-#  Builds exports with known alarms, attacks and disturbance shifts, so every metric can be
-#  checked against a hand-computed answer.
-# =============================================================================
+"""
+conftest.py
+What:  Shared pytest fixtures and builders for the ids_evaluation tests.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
 
 import json
 import os
@@ -14,12 +14,15 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ids_evaluation import layout  # noqa: E402
+from ids_evaluation import layout
 
 START = 100.0
 
 
 def status_block(t, alarm=None, primary=None, fast=None, armed_from=0.0, limit=1.0):
+    """
+    Purpose: Builds a synthetic IDS status block: armed after a time, alarms in the given spans.
+    """
     n = len(t)
     s = np.zeros((n, layout.STATUS_COLUMNS))
     s[:, layout.MODE] = np.where(t - START >= armed_from, layout.ARMED, 1)
@@ -34,6 +37,7 @@ def status_block(t, alarm=None, primary=None, fast=None, armed_from=0.0, limit=1
 
 
 def attack_rows(events):
+    """Purpose: Builds attack truth rows for the given events."""
     rows = []
     for event_id, kind, joints, magnitude, start, end in events:
         bits = layout.mask_bits([j in joints for j in range(layout.DOF)])
@@ -52,6 +56,10 @@ def build_export(
     seed=0,
     disturbance_shift=(),
 ):
+    """
+    Purpose: Builds a synthetic run export with references, measurements, attacks and both IDS
+    streams.
+    """
     rng = np.random.default_rng(seed)
     t = START + np.arange(0.0, duration, dt)
     n = len(t)
@@ -93,4 +101,5 @@ def build_export(
 
 @pytest.fixture
 def make_export():
+    """Purpose: Fixture: the synthetic export builder."""
     return build_export

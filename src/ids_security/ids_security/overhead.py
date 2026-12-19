@@ -1,3 +1,11 @@
+"""
+overhead.py
+What:  Measures the SROS2 overhead: runs the probe pong in the robot container on a secure and a
+       plain domain, then the probe ping in the PLC container on both, and writes the comparison.
+Core:  mode_env, probe_command
+Shell: run_pong, run_ping, parse_args, main
+"""
+
 import argparse
 import json
 import os
@@ -19,6 +27,14 @@ MODES = ("sros2", "plain")
 
 
 def mode_env(mode, base=os.environ):
+    """
+    Purpose:    Gives the environment for one mode: the secure domain with security on, or the
+                plain domain with it off.
+    Input:      mode str, sros2 or plain; base mapping.
+    Output:     dict.
+    Complexity: O(environment size).
+    Hazards:    ValueError for unknown modes.
+    """
     env = dict(base)
     if mode == "sros2":
         env["ROS_DOMAIN_ID"] = str(SECURE_DOMAIN)
@@ -32,10 +48,24 @@ def mode_env(mode, base=os.environ):
 
 
 def probe_command(role, extra=()):
+    """
+    Purpose:    Builds the `ros2 run ids_security probe` command.
+    Input:      role str, ping or pong; extra iterable of str.
+    Output:     list of str.
+    Complexity: O(extra).
+    Hazards:    None.
+    """
     return ["ros2", "run", "ids_security", "probe", role, *extra]
 
 
 def run_pong(popen=subprocess.Popen, wait_forever=None):
+    """
+    Purpose:    Runs one pong per mode until Ctrl-C, then stops them.
+    Input:      popen callable; wait_forever callable or None (stand-ins for tests).
+    Output:     int exit code 0.
+    Complexity: Runs until interrupted.
+    Hazards:    Pongs that ignore SIGINT are killed after the wait timeout.
+    """
     procs = [popen(probe_command("pong"), env=mode_env(m), start_new_session=True) for m in MODES]
     print(
         f"pong running: sros2 on domain {SECURE_DOMAIN}, plain on domain {PLAIN_DOMAIN}; "
@@ -59,6 +89,13 @@ def run_pong(popen=subprocess.Popen, wait_forever=None):
 
 
 def run_ping(out_dir, count, rate, size, run=subprocess.run):
+    """
+    Purpose:    Runs the ping in both modes and writes report.md and overhead.yaml.
+    Input:      out_dir str; count int; rate float Hz; size int bytes; run callable.
+    Output:     int exit code 0.
+    Complexity: O(count) per mode.
+    Hazards:    SystemExit when a ping reports an error, such as no matching pong.
+    """
     os.makedirs(out_dir, exist_ok=True)
     results = {}
     for mode in MODES:
@@ -90,6 +127,13 @@ def run_ping(out_dir, count, rate, size, run=subprocess.run):
 
 
 def parse_args(argv=None):
+    """
+    Purpose:    Reads the command line.
+    Input:      argv list or None.
+    Output:     argparse.Namespace.
+    Complexity: O(arguments).
+    Hazards:    SystemExit on bad arguments.
+    """
     parser = argparse.ArgumentParser(
         description='SROS2 overhead: run "overhead pong" in the robot container first, then '
         '"overhead ping" in the plc container.'
@@ -103,6 +147,13 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point for the overhead command.
+    Input:      argv list or None.
+    Output:     int exit code.
+    Complexity: As run_ping or run_pong.
+    Hazards:    None.
+    """
     args = parse_args(argv)
     if args.role == "pong":
         return run_pong()

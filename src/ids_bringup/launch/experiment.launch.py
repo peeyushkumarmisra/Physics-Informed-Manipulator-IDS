@@ -1,3 +1,12 @@
+"""
+experiment.launch.py
+What:  Launches one experiment run in the robot container: prepares the run folder, publishes
+       run.yaml for the cell agents, starts the simulation, the bag recorder, the monitor bridge
+       and the run supervisor, and shuts down when the supervisor ends.
+Core:  _truthy
+Shell: _run, generate_launch_description
+"""
+
 from datetime import datetime
 import os
 
@@ -24,11 +33,34 @@ from ids_bringup.runs import BAG_TOPICS, prepare_run
 
 
 def _truthy(value):
+    """
+    Purpose:    Reads a launch argument as a boolean.
+    Input:      value str.
+    Output:     bool, true for 1, true, yes or on.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
 def _run(context):
+    """
+    Purpose:    Builds the run's actions once the launch arguments are known.
+    Input:      context launch LaunchContext.
+    Output:     list of launch actions.
+    Complexity: O(scenario size).
+    Hazards:    RuntimeError when a required cell agent has no recent heartbeat; ValueError for
+                unknown scenarios.
+    """
+
     def arg(name):
+        """
+        Purpose:    Reads one launch argument as a string.
+        Input:      name str.
+        Output:     str.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return LaunchConfiguration(name).perform(context)
 
     share = get_package_share_directory("ids_bringup")
@@ -112,6 +144,13 @@ def _run(context):
     cell.publish_run(cell_dir, run_id, scenario, roles)
 
     def close(context):
+        """
+        Purpose:    Marks the run finished for the cell agents when the launch shuts down.
+        Input:      context launch LaunchContext (unused).
+        Output:     list with one LogInfo action.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         cell.close_run(cell_dir, run_id)
         return [LogInfo(msg=f"run {run_id} closed for the cell agents")]
 
@@ -138,6 +177,13 @@ def _run(context):
 
 
 def generate_launch_description():
+    """
+    Purpose:    Declares the experiment's launch arguments.
+    Input:      None.
+    Output:     LaunchDescription.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return LaunchDescription(
         [
             DeclareLaunchArgument("scenario", default_value="smoke"),

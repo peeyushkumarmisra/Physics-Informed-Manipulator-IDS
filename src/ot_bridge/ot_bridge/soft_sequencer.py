@@ -1,3 +1,11 @@
+"""
+soft_sequencer.py
+What:  The PLC sequencer in Python: plays the program as discrete CellCommands (move, dwell, idle)
+       with gripper and context bits, as the ST program does.
+Core:  SoftSequencer.scan, SoftSequencer._advance
+Shell: none
+"""
+
 import numpy as np
 
 from ids_experiments.sequencer import Command, Dwell, Move, SetContext
@@ -12,8 +20,16 @@ DETACH_NAMES = ("detach", "release")
 
 
 class SoftSequencer:
+    """Runs a program one PLC scan at a time; passes=0 repeats it forever."""
 
     def __init__(self, start, program, passes=1):
+        """
+        Purpose:    Starts the program at a joint position.
+        Input:      start (7,) float rad; program list of steps; passes int.
+        Output:     None.
+        Complexity: O(steps).
+        Hazards:    An empty program is finished at once.
+        """
         self._hold = np.asarray(start, dtype=float).copy()
         self._from = self._hold.copy()
         self._program = list(program)
@@ -28,13 +44,34 @@ class SoftSequencer:
 
     @property
     def completed_passes(self):
+        """
+        Purpose:    Counts the finished passes.
+        Input:      None.
+        Output:     int.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self._completed
 
     @property
     def finished(self):
+        """
+        Purpose:    Tells whether all passes are done.
+        Input:      None.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self._finished
 
     def scan(self, t):
+        """
+        Purpose:    Runs one scan and gives the command block and any seat request.
+        Input:      t float s.
+        Output:     (CellCommand, seat (2,) float m or None).
+        Complexity: O(dof).
+        Hazards:    The sequence number increases on every scan, even while idle.
+        """
         index = self._index
         kind = KIND_IDLE
         target = self._hold.copy()
@@ -84,6 +121,13 @@ class SoftSequencer:
         return command, seat
 
     def _advance(self):
+        """
+        Purpose:    Moves to the next step, counting passes.
+        Input:      None.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         self._started_at = None
         self._index += 1
         if self._index >= len(self._program):

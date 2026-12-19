@@ -1,3 +1,11 @@
+"""
+campaign_runner.py
+What:  Runs campaign scenarios one after another in the robot container (the IDS must already be
+       running and armed in the ids container), skipping runs that are already complete.
+Core:  launch_command
+Shell: parse_args, default_campaign, run, main
+"""
+
 import argparse
 import os
 import subprocess
@@ -12,6 +20,14 @@ PARAMS = load("ids_bringup", "campaign_runner")
 
 
 def launch_command(name, seed, output_dir, gui=False, halt_on_alarm=False, cell_dir=CELL_DIR):
+    """
+    Purpose:    Builds the ros2 launch command for one run of one scenario.
+    Input:      name str, scenario; seed int; output_dir str; gui bool; halt_on_alarm bool;
+                cell_dir str, folder shared with the cell agents.
+    Output:     list of str, the command line.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return [
         "ros2",
         "launch",
@@ -27,6 +43,13 @@ def launch_command(name, seed, output_dir, gui=False, halt_on_alarm=False, cell_
 
 
 def parse_args(argv=None):
+    """
+    Purpose:    Reads the runner's command line.
+    Input:      argv list of str or None for sys.argv.
+    Output:     argparse.Namespace.
+    Complexity: O(arguments).
+    Hazards:    SystemExit on bad arguments.
+    """
     parser = argparse.ArgumentParser(
         description="Run campaign scenarios one after another (the IDS must already be "
         "running, armed, in the ids container)."
@@ -54,12 +77,28 @@ def parse_args(argv=None):
 
 
 def default_campaign():
+    """
+    Purpose:    Finds the installed campaign file.
+    Input:      None.
+    Output:     str path.
+    Complexity: O(1).
+    Hazards:    PackageNotFoundError when ids_bringup is not installed.
+    """
     from ament_index_python.packages import get_package_share_directory
 
     return os.path.join(get_package_share_directory("ids_bringup"), "config", "campaign.yaml")
 
 
 def run(args, execute=None, sleep=None, stop=None, close=None):
+    """
+    Purpose:    Runs every planned (scenario, seed) pair, closes the cell run, stops Gazebo between
+                runs and reports the outcome of each.
+    Input:      args Namespace; execute, sleep, stop, close callables (stand-ins for tests).
+    Output:     list of (name, seed, status) with status complete, failed, skipped or planned.
+    Complexity: O(runs), each run taking its scenario's duration.
+    Hazards:    A run counts as complete only if its folder holds a complete summary; failures do
+                not stop the campaign.
+    """
     execute = execute or subprocess.run
     sleep = sleep or time.sleep
     stop = stop or stop_gazebo
@@ -96,5 +135,12 @@ def run(args, execute=None, sleep=None, stop=None, close=None):
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point for the campaign command.
+    Input:      argv list or None.
+    Output:     int exit code, 1 if any run failed.
+    Complexity: As run.
+    Hazards:    None.
+    """
     results = run(parse_args(argv))
     return 1 if any(r[2] == "failed" for r in results) else 0

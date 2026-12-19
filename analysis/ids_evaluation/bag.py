@@ -1,3 +1,12 @@
+"""
+bag.py
+What:  Turns a recorded run (rosbag2 in MCAP, summary.yaml, scenario.yaml, calibration files and
+       node reports) into one export dict of numpy arrays saved as export.npz, and reads exports
+       back, including v1.2 multi-run exports.
+Core:  _stamp, _legacy_attack, normalise
+Shell: _yaml, read_limits, read_bag, export_run, save_export, load_export, split_legacy_export
+"""
+
 import json
 import math
 import os
@@ -31,10 +40,24 @@ CALIBRATION_FILES = (("v2", "ids_v2.yaml"), ("thesis", "ids_thesis.yaml"))
 
 
 def _stamp(msg):
+    """
+    Purpose:    Reads a message header stamp as seconds.
+    Input:      msg ROS message with a header.
+    Output:     float s.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return msg.header.stamp.sec + msg.header.stamp.nanosec * UNITS.ns_to_s
 
 
 def _yaml(path):
+    """
+    Purpose:    Reads a YAML file if it exists.
+    Input:      path str.
+    Output:     parsed data, or None when the file is missing.
+    Complexity: O(file size).
+    Hazards:    Invalid YAML raises.
+    """
     if not os.path.isfile(path):
         return None
     with open(path) as f:
@@ -42,6 +65,14 @@ def _yaml(path):
 
 
 def read_limits(calibration_dir):
+    """
+    Purpose:    Reads the fast and slow alarm limits of the v2 and thesis IDS from a calibration
+                folder.
+    Input:      calibration_dir str or None.
+    Output:     dict name -> (limit, slow_limit), NaN for a missing file.
+    Complexity: O(files).
+    Hazards:    None.
+    """
     limits = {}
     for name, filename in CALIBRATION_FILES:
         data = _yaml(os.path.join(calibration_dir, filename)) if calibration_dir else None
@@ -52,6 +83,16 @@ def read_limits(calibration_dir):
 
 
 def read_bag(bag_dir, end=math.inf):
+    """
+    Purpose:    Reads the recorded topics of a bag into arrays: measurements, references, gripper
+                events, attack truth, friction truth, both IDS status streams, the alarm topic and
+                a count of rogue samples on the cell topics.
+    Input:      bag_dir str; end float s, messages later than it are dropped.
+    Output:     dict of numpy arrays in the layout widths.
+    Complexity: O(messages).
+    Hazards:    Needs rosbag2_py and rclpy; only the attack truth changes are kept, not every
+                sample.
+    """
     import rosbag2_py
     from rclpy.serialization import deserialize_message
     from rosidl_runtime_py.utilities import get_message
@@ -183,6 +224,14 @@ def read_bag(bag_dir, end=math.inf):
 
 
 def export_run(run_dir, limit=None, calibration_dir=None):
+    """
+    Purpose:    Exports one run folder: the bag from the first reference on, limits, summary,
+                scenario and node reports.
+    Input:      run_dir str; limit float s or None (whole run); calibration_dir str or None.
+    Output:     export dict.
+    Complexity: O(messages).
+    Hazards:    ValueError when summary.yaml has no first reference.
+    """
     summary = _yaml(os.path.join(run_dir, "summary.yaml"))
     if not summary or summary.get("first_reference") is None:
         raise ValueError(f"{run_dir}: no summary.yaml with a first reference")
@@ -200,10 +249,25 @@ def export_run(run_dir, limit=None, calibration_dir=None):
 
 
 def save_export(path, export):
+    """
+    Purpose:    Saves an export as a compressed .npz file.
+    Input:      path str; export dict.
+    Output:     None.
+    Complexity: O(size).
+    Hazards:    Overwrites the file.
+    """
     np.savez_compressed(path, **export)
 
 
 def _legacy_attack(attack, scenario, start):
+    """
+    Purpose:    Rebuilds the full attack truth of a v1.2 run from its on/off stream and the
+                scenario's attack list.
+    Input:      attack (n, 2) array of (t, active); scenario dict or None; start float s.
+    Output:     (m, ATTACK_COLUMNS) array.
+    Complexity: O(n + attacks log attacks).
+    Hazards:    Attacks are matched to onsets by start order; extra onsets get an empty attack.
+    """
     rows = []
     attacks = sorted((scenario or {}).get("attacks") or [], key=lambda a: a.get("start", 0.0))
     n = 0
@@ -229,6 +293,13 @@ def _legacy_attack(attack, scenario, start):
 
 
 def load_export(path):
+    """
+    Purpose:    Loads a single-run export file.
+    Input:      path str.
+    Output:     export dict, normalised.
+    Complexity: O(size).
+    Hazards:    ValueError for a multi-run file.
+    """
     with np.load(path, allow_pickle=False) as data:
         out = {k: data[k] for k in data.files}
     if any("__" in k for k in out):
@@ -237,6 +308,13 @@ def load_export(path):
 
 
 def normalise(export):
+    """
+    Purpose:    Fills in every field an older export may lack, so later steps see one layout.
+    Input:      export dict.
+    Output:     new export dict.
+    Complexity: O(size).
+    Hazards:    None.
+    """
     out = dict(export)
     for name in layout.INSTANCES:
         out[name] = layout.pad_status(out.get(name, np.zeros((0, layout.STATUS_COLUMNS))))
@@ -264,6 +342,13 @@ def normalise(export):
 
 
 def split_legacy_export(path, scenarios=None):
+    """
+    Purpose:    Splits a v1.2 multi-run export (keys run__field) into one export per run.
+    Input:      path str; scenarios dict run -> scenario or None.
+    Output:     dict run -> export dict.
+    Complexity: O(size).
+    Hazards:    None.
+    """
     with np.load(path, allow_pickle=False) as data:
         flat = {k: data[k] for k in data.files}
     runs = {}

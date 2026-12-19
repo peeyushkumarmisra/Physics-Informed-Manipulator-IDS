@@ -1,3 +1,11 @@
+"""
+halt.py
+What:  Scores the halt chain of a run: when the IDS alarmed, when the alarm message arrived, when
+       the robot halted, the latency between them, and how still the arm stayed while halted.
+Core:  first_alarm, first_alarm_message, halt_summary
+Shell: none
+"""
+
 import json
 import math
 
@@ -27,6 +35,14 @@ FIELDS = (
 
 
 def first_alarm(export, name="v2", after=0.0):
+    """
+    Purpose:    Finds the first armed alarm of one IDS instance.
+    Input:      export dict of arrays (export.npz); name str, instance; after float s since the run
+                start.
+    Output:     float s, or NaN when there is none.
+    Complexity: O(windows).
+    Hazards:    None.
+    """
     status = export.get(name)
     if status is None or not len(status):
         return math.nan
@@ -39,6 +55,14 @@ def first_alarm(export, name="v2", after=0.0):
 
 
 def first_alarm_message(export, after):
+    """
+    Purpose:    Finds the first /ids/alarm message at or shortly before an alarm time.
+    Input:      export dict; after float s.
+    Output:     float s, or NaN.
+    Complexity: O(messages).
+    Hazards:    Looks back a little before the alarm, since the message and the status window are
+                stamped separately.
+    """
     rows = np.asarray(export.get("alarm_topic", np.zeros((0, 2))), dtype=float)
     if not len(rows) or math.isnan(after):
         return math.nan
@@ -48,6 +72,17 @@ def first_alarm_message(export, after):
 
 
 def halt_summary(export, settle=PARAMS.settle_s):
+    """
+    Purpose:    Builds one halt row for a run: requested or not, alarm, alarm message, first halt,
+                latency, whether the halt held to the end, halted time, largest speed after
+                settling and the drift while held.
+    Input:      export dict; settle float s, time allowed to come to rest.
+    Output:     dict with the FIELDS keys, or None when the run never tracked or never halted
+                without being asked to.
+    Complexity: O(samples).
+    Hazards:    Halts before the first tracking sample are ignored; only halts at or after the
+                alarm count.
+    """
     m = np.asarray(export["measurement"], dtype=float)
     try:
         requested = bool(json.loads(str(export.get("scenario", "{}"))).get("halt_on_alarm"))

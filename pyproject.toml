@@ -18,3 +18,10 @@ select = ["E", "F", "W"] # :ST:
 # analysis/ and the params loader are not on the ROS path when pytest runs from the repo root
 pythonpath = ["analysis", "src/testbed_params"] # :SP:
 testpaths = ["analysis/tests"] # :SP:
+
+[tool.ruff.lint.per-file-ignores] # :SP:
+# the PLC tool puts the source packages on sys.path before importing them
+"plc/teach_point.py" = ["E402"] # :SP:
+# a short parameter getter kept as a lambda
+"src/ids_experiments/ids_experiments/plc_planner.py" = ["E731"] # :SP:
+"src/ids_security/ids_security/checks.py" = ["E731"] # :SP:

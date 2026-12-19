@@ -1,3 +1,11 @@
+"""
+setup.py
+What:  Installs ids_bringup with colcon: launch files, configuration, scenarios and the node and
+       tool executables.
+Core:  none
+Shell: setup call
+"""
+
 from glob import glob
 
 from setuptools import find_packages, setup

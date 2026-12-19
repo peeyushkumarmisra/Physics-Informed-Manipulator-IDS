@@ -1,3 +1,11 @@
+"""
+eng_ws.py
+What:  The engineering-workstation tool that uploads a Structured Text program to OpenPLC; its
+       infected variant shifts one teach point before upload (Stuxnet-style).
+Core:  tamper_program
+Shell: login, upload_program, main
+"""
+
 import argparse
 import re
 import sys
@@ -11,7 +19,22 @@ TEACH_LINE = re.compile(r"(TEACH\[(\d+)\]\[(\d+)\]\s*:=\s*)(-?\d+)(\s*;)")
 
 
 def tamper_program(text, station, joint, bias_counts):
+    """
+    Purpose:    Shifts one TEACH[station][joint] assignment by a number of counts.
+    Input:      text str, the ST program; station int; joint int; bias_counts int.
+    Output:     str, the tampered program.
+    Complexity: O(len(text)).
+    Hazards:    ValueError when no TEACH assignment is found.
+    """
+
     def replace(match):
+        """
+        Purpose:    Rewrites one matched assignment if it is the target.
+        Input:      match re.Match.
+        Output:     str.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         s, joint_index = int(match.group(2)), int(match.group(3))
         if s == station and joint_index == joint:
             value = int(match.group(4)) + int(bias_counts)
@@ -25,11 +48,25 @@ def tamper_program(text, station, joint, bias_counts):
 
 
 def login(opener, base, user, password):
+    """
+    Purpose:    Logs in to the OpenPLC web interface.
+    Input:      opener urllib opener with cookies; base str URL; user, password str.
+    Output:     None.
+    Complexity: One HTTP request.
+    Hazards:    URLError on network failure.
+    """
     data = urllib.parse.urlencode({"username": user, "password": password}).encode()
     opener.open(f"{base}/login", data=data, timeout=PARAMS.login_timeout_s).read()
 
 
 def upload_program(base, user, password, name, description, st_text):
+    """
+    Purpose:    Uploads a program and asks OpenPLC to compile and load it.
+    Input:      base str URL; user, password str; name str; description str; st_text str.
+    Output:     None.
+    Complexity: Three HTTP requests.
+    Hazards:    URLError or HTTPError on failure; the PLC restarts with the new program.
+    """
     import http.cookiejar
 
     jar = http.cookiejar.CookieJar()
@@ -58,6 +95,13 @@ def upload_program(base, user, password, name, description, st_text):
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point: reads, optionally tampers, and uploads or prints a program.
+    Input:      argv list or None.
+    Output:     int exit code 0.
+    Complexity: As upload_program.
+    Hazards:    The default credentials are OpenPLC's defaults.
+    """
     parser = argparse.ArgumentParser(
         description="Engineering-workstation PLC update tool (benign, or the infected "
         "Stuxnet-style variant that tampers a teach-point before upload)."

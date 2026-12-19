@@ -1,3 +1,10 @@
+"""
+test_modbus_attacks.py
+What:  Tests for ot_bridge/modbus_attacks.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
+
 import numpy as np
 
 from ids_attacks.library import AttackSchedule, make_attack
@@ -22,36 +29,46 @@ HOME = CellCommand(step=1, kind=KIND_MOVE, q_target=np.array([0.0, 0.5, 0.0, -1.
 
 
 def test_setpoint_step_poisons_one_joint_in_the_window():
+    """Purpose: Checks setpoint step poisons one joint in the window."""
     schedule = AttackSchedule(
         [make_attack(1, "step", [3], magnitude=0.02, start=2.0, duration=4.0)]
     )
     attacker = ModbusAttacker(schedule=schedule)
     before, _ = attacker.transform(1.0, HOME.to_registers())
     during, truth = attacker.transform(3.0, HOME.to_registers())
+    # NEGATIVE SPACE
     assert abs(CellCommand.from_registers(before).q_target[3] - (-1.2)) <= 1e-4
+    # NEGATIVE SPACE
     assert abs(CellCommand.from_registers(during).q_target[3] - (-1.18)) <= 1e-4
+    # NEGATIVE SPACE
     assert truth.attack_active and truth.kind == "step"
 
 
 def test_payload_poison_flips_the_context_register():
+    """Purpose: Checks payload poison flips the context register."""
     attacker = ModbusAttacker(payload=PayloadPoison(9, 2.0, 4.0, 1))
     during, truth = attacker.transform(3.0, HOME.to_registers())
     after, _ = attacker.transform(7.0, HOME.to_registers())
+    # NEGATIVE SPACE
     assert during[REG_CONTEXT] == 1 and truth.kind == "payload_poison"
+    # NEGATIVE SPACE
     assert after[REG_CONTEXT] == 0
 
 
 def test_block_freeze_holds_a_constant_block():
+    """Purpose: Checks block freeze holds a constant block."""
     attacker = ModbusAttacker(block=BlockAttack(3, "freeze", 2.0, 4.0))
     attacker.transform(1.9, HOME.to_registers())
     moving_a = CellCommand(step=5, q_target=np.full(7, 0.1)).to_registers()
     moving_b = CellCommand(step=6, q_target=np.full(7, 0.9)).to_registers()
     first, _ = attacker.transform(2.5, moving_a)
     second, _ = attacker.transform(3.5, moving_b)
+    # NEGATIVE SPACE
     assert first == second
 
 
 def test_scenario_builds_a_combined_attacker():
+    """Purpose: Checks scenario builds a combined attacker."""
     scenario = parse_scenario(
         {
             "name": "mix",
@@ -68,11 +85,14 @@ def test_scenario_builds_a_combined_attacker():
     attacker = attacker_from_scenario(scenario)
     step, _ = attacker.transform(121.0, HOME.to_registers())
     payload, _ = attacker.transform(61.0, HOME.to_registers())
+    # NEGATIVE SPACE
     assert abs(CellCommand.from_registers(step).q_target[3] - (-1.18)) <= 1e-4
+    # NEGATIVE SPACE
     assert payload[REG_CONTEXT] == 1
 
 
 def test_proxy_forwards_a_poisoned_block_and_passes_safe_stop():
+    """Purpose: Checks proxy forwards a poisoned block and passes safe stop."""
     schedule = AttackSchedule(
         [make_attack(1, "step", [3], magnitude=0.02, start=2.0, duration=4.0)]
     )
@@ -82,5 +102,7 @@ def test_proxy_forwards_a_poisoned_block_and_passes_safe_stop():
     upstream.write_coil(COIL_SAFE_STOP, True)
     truth = proxy.refresh(3.0, upstream, downstream)
     forwarded = CellCommand.from_registers(downstream.read_holding(0, COMMAND_REGISTERS))
+    # NEGATIVE SPACE
     assert abs(forwarded.q_target[3] - (-1.18)) <= 1e-4 and truth.attack_active
+    # NEGATIVE SPACE
     assert downstream.read_coil(COIL_SAFE_STOP)

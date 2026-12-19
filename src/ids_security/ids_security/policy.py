@@ -1,3 +1,14 @@
+"""
+policy.py
+What:  The cell's access-control policy (cell_policy.yaml): which enclave may publish or subscribe
+       which topic on which DDS domain, and how that becomes ordered Cyclone DDS rules. In Cyclone
+       the first matching rule decides, so each grant is written as allow-subscribe, deny-publish,
+       allow-publish.
+Core:  dds_topic, parse_policy, validate_enclave_path, rules, allowed, _strings, _mapping, _keys,
+       _matches, _first_rule
+Shell: default_policy_path, load_policy
+"""
+
 from dataclasses import dataclass
 import fnmatch
 import os
@@ -19,8 +30,11 @@ AUTHORITY_KEYS = {"common_name", "forged_common_name", "validity_days"}
 SEGMENT = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
+# TYPED
 @dataclass(frozen=True)
 class DomainGrant:
+    """What one enclave may do on one DDS domain."""
+
     name: str
     domain_id: int
     publish: tuple = ()
@@ -28,8 +42,11 @@ class DomainGrant:
     deny_publish: tuple = ()
 
 
+# TYPED
 @dataclass(frozen=True)
 class Enclave:
+    """One SROS2 identity, the store it lives in and the authority that signs it."""
+
     path: str
     store: str
     ca: str
@@ -37,14 +54,31 @@ class Enclave:
 
     @property
     def relative(self):
+        """
+        Purpose:    Gives the enclave path without its leading slash.
+        Input:      None.
+        Output:     str.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.path.lstrip("/")
 
     def grant(self, domain_id):
+        """
+        Purpose:    Finds the enclave's grant for a domain.
+        Input:      domain_id int.
+        Output:     DomainGrant or None.
+        Complexity: O(grants).
+        Hazards:    None.
+        """
         return next((g for g in self.grants if g.domain_id == domain_id), None)
 
 
+# TYPED
 @dataclass(frozen=True)
 class Policy:
+    """The whole validated policy."""
+
     common_name: str
     forged_common_name: str
     validity_days: int
@@ -54,23 +88,58 @@ class Policy:
 
     @property
     def domain_ids(self):
+        """
+        Purpose:    Lists the policy's DDS domain ids.
+        Input:      None.
+        Output:     sorted tuple of int.
+        Complexity: O(domains).
+        Hazards:    None.
+        """
         return tuple(sorted(set(self.domains.values())))
 
     def enclave(self, path):
+        """
+        Purpose:    Finds an enclave by path.
+        Input:      path str.
+        Output:     Enclave.
+        Complexity: O(enclaves).
+        Hazards:    KeyError for unknown paths.
+        """
         for e in self.enclaves:
             if e.path == path:
                 return e
         raise KeyError(f"no enclave {path} in the policy")
 
     def in_store(self, store):
+        """
+        Purpose:    Lists the enclaves kept in one store (keystore or loot).
+        Input:      store str.
+        Output:     tuple of Enclave.
+        Complexity: O(enclaves).
+        Hazards:    None.
+        """
         return tuple(e for e in self.enclaves if e.store == store)
 
 
 def dds_topic(name):
+    """
+    Purpose:    Converts a ROS topic name to its DDS name (rt prefix).
+    Input:      name str.
+    Output:     str.
+    Complexity: O(len(name)).
+    Hazards:    Relative names are returned unchanged.
+    """
     return "rt" + name if name.startswith("/") else name
 
 
 def _strings(value, what):
+    """
+    Purpose:    Accepts a list of non-empty strings or nothing.
+    Input:      value any; what str.
+    Output:     tuple of str.
+    Complexity: O(n).
+    Hazards:    ValueError otherwise.
+    """
     if value is None:
         return ()
     if not isinstance(value, list) or any(not isinstance(v, str) or not v for v in value):
@@ -79,6 +148,13 @@ def _strings(value, what):
 
 
 def _mapping(value, what):
+    """
+    Purpose:    Accepts a mapping or nothing.
+    Input:      value any; what str.
+    Output:     dict.
+    Complexity: O(1).
+    Hazards:    ValueError for other types.
+    """
     if value is None:
         return {}
     if not isinstance(value, dict):
@@ -87,12 +163,27 @@ def _mapping(value, what):
 
 
 def _keys(value, allowed, what):
+    """
+    Purpose:    Rejects unknown keys.
+    Input:      value dict; allowed set; what str.
+    Output:     None.
+    Complexity: O(keys).
+    Hazards:    ValueError naming the unknown keys.
+    """
     unknown = set(value) - allowed
     if unknown:
         raise ValueError(f"unknown keys in {what}: {sorted(unknown)}")
 
 
 def validate_enclave_path(path):
+    """
+    Purpose:    Checks an enclave path is absolute and made of valid segments.
+    Input:      path any.
+    Output:     str, the path.
+    Complexity: O(len(path)).
+    Hazards:    ValueError for relative paths, the root, or segments that are not identifiers.
+    """
+    # CONTRACT
     if not isinstance(path, str) or not path.startswith("/") or path == "/":
         raise ValueError(f"enclave {path!r} must be an absolute path such as /cell/robot")
     for segment in path[1:].split("/"):
@@ -105,6 +196,15 @@ def validate_enclave_path(path):
 
 
 def parse_policy(data):
+    """
+    Purpose:    Validates the policy mapping and builds the Policy.
+    Input:      data dict from YAML.
+    Output:     Policy.
+    Complexity: O(enclaves^2 + rules).
+    Hazards:    ValueError on unknown keys, domains outside 0..232 or repeated, unknown stores or
+                authorities, forged identities outside the loot store, enclaves without grants, or
+                nested enclaves.
+    """
     data = _mapping(data, "policy")
     _keys(data, TOP_KEYS, "policy")
     authority = _mapping(data.get("authority"), "authority")
@@ -172,6 +272,13 @@ def parse_policy(data):
 
 
 def default_policy_path():
+    """
+    Purpose:    Finds cell_policy.yaml: installed share folder first, then the source tree.
+    Input:      None.
+    Output:     str path.
+    Complexity: O(1).
+    Hazards:    The source-tree path is returned even if it does not exist.
+    """
     try:
         from ament_index_python.packages import get_package_share_directory
 
@@ -188,12 +295,22 @@ def default_policy_path():
 
 
 def load_policy(path=None):
+    """
+    Purpose:    Reads and validates a policy file.
+    Input:      path str or None for the default.
+    Output:     Policy.
+    Complexity: As parse_policy.
+    Hazards:    OSError, yaml.YAMLError or ValueError.
+    """
     with open(path or default_policy_path()) as f:
         return parse_policy(yaml.safe_load(f))
 
 
+# TYPED
 @dataclass(frozen=True)
 class Rule:
+    """One Cyclone DDS permissions rule."""
+
     kind: str
     domains: tuple
     publish: tuple = ()
@@ -201,6 +318,14 @@ class Rule:
 
 
 def rules(policy, enclave):
+    """
+    Purpose:    Orders an enclave's grants into Cyclone rules: per domain allow-subscribe,
+                deny-publish, allow-publish, then the shared infrastructure topics.
+    Input:      policy Policy; enclave Enclave.
+    Output:     list of Rule, empty rules dropped.
+    Complexity: O(grants).
+    Hazards:    Order matters: Cyclone applies the first matching rule.
+    """
     out = []
     for g in enclave.grants:
         out += [
@@ -220,10 +345,24 @@ def rules(policy, enclave):
 
 
 def _matches(patterns, topic):
+    """
+    Purpose:    Tells whether a DDS topic matches any ROS topic pattern.
+    Input:      patterns iterable of str; topic str, DDS name.
+    Output:     bool.
+    Complexity: O(patterns).
+    Hazards:    None.
+    """
     return any(fnmatch.fnmatchcase(topic, dds_topic(p)) for p in patterns)
 
 
 def _first_rule(ordered, domain_id, name, actions):
+    """
+    Purpose:    Applies the first rule that matches a domain, topic and action set.
+    Input:      ordered list of Rule; domain_id int; name str, DDS topic; actions tuple of str.
+    Output:     bool, allowed or not; False when no rule matches (default deny).
+    Complexity: O(rules * patterns).
+    Hazards:    None.
+    """
     for rule in ordered:
         if domain_id in rule.domains and _matches(
             sum((getattr(rule, a) for a in actions), ()), name
@@ -233,6 +372,15 @@ def _first_rule(ordered, domain_id, name, actions):
 
 
 def allowed(policy, enclave, domain_id, action, topic):
+    """
+    Purpose:    Decides, as Cyclone would, whether an enclave may publish or subscribe a topic on a
+                domain.
+    Input:      policy Policy; enclave Enclave; domain_id int; action str; topic str, ROS name.
+    Output:     bool.
+    Complexity: O(rules * patterns).
+    Hazards:    ValueError for unknown actions.
+    """
+    # CONTRACT
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {ACTIONS}")
     ordered = rules(policy, enclave)

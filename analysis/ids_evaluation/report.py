@@ -1,10 +1,11 @@
-# =============================================================================
-#  report.py - Markdown and CSV report
-# -----------------------------------------------------------------------------
-#  report.md with the detectors, every attack event, a table per detector and attack,
-#  false alarms per run and pooled, extra sections and the figures; plus events.csv,
-#  runs.csv and per_joint.csv for further analysis.
-# =============================================================================
+"""
+report.py
+What:  Writes report.md with the detectors, every attack event, a table per detector and attack,
+       false alarms per run and pooled, extra sections and the figures; plus events.csv, runs.csv
+       and per_joint.csv for further analysis.
+Core:  fmt, event_rows, run_rows, table
+Shell: write_csv, write_report
+"""
 
 import csv
 import math
@@ -44,6 +45,14 @@ RUN_FIELDS = (
 
 
 def fmt(value, digits=PARAMS.digits):
+    """
+    Purpose:    Formats one table cell: '-' for None and NaN, 'open' for inf, yes/no for bool,
+                fixed digits for float.
+    Input:      value any; digits int.
+    Output:     str.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     if value is None:
         return "-"
     if isinstance(value, bool):
@@ -58,6 +67,13 @@ def fmt(value, digits=PARAMS.digits):
 
 
 def event_rows(results):
+    """
+    Purpose:    One row per detector and attack event.
+    Input:      results list of (run, InstanceResult).
+    Output:     list of dict with EVENT_FIELDS.
+    Complexity: O(events).
+    Hazards:    None.
+    """
     rows = []
     for run, r in results:
         for e in r.events:
@@ -84,6 +100,13 @@ def event_rows(results):
 
 
 def run_rows(results):
+    """
+    Purpose:    One row per detector and run.
+    Input:      results list of (run, InstanceResult).
+    Output:     list of dict with RUN_FIELDS.
+    Complexity: O(results).
+    Hazards:    None.
+    """
     return [
         {
             "run": run,
@@ -100,6 +123,13 @@ def run_rows(results):
 
 
 def write_csv(path, rows, fields):
+    """
+    Purpose:    Writes rows to a CSV file with the given columns.
+    Input:      path str; rows list of dict; fields sequence of str.
+    Output:     None.
+    Complexity: O(rows * fields).
+    Hazards:    Overwrites the file; missing keys are written empty.
+    """
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(fields))
         w.writeheader()
@@ -108,6 +138,14 @@ def write_csv(path, rows, fields):
 
 
 def table(rows, fields, headers=None):
+    """
+    Purpose:    Renders rows as a Markdown table.
+    Input:      rows list of dict; fields sequence of str; headers sequence of str or None (the
+                field names).
+    Output:     str.
+    Complexity: O(rows * fields).
+    Hazards:    None.
+    """
     headers = headers or fields
     lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(fields)]
     for row in rows:
@@ -116,6 +154,14 @@ def table(rows, fields, headers=None):
 
 
 def write_report(out_dir, title, results, sources, notes=(), figures=(), extra=()):
+    """
+    Purpose:    Writes report.md and the three CSV files for a set of results.
+    Input:      out_dir str; title str; results list of (run, InstanceResult); sources list of str;
+                notes, figures sequence of str; extra sequence of (heading, body).
+    Output:     str path of report.md.
+    Complexity: O(rows).
+    Hazards:    Creates out_dir and overwrites existing files.
+    """
     os.makedirs(out_dir, exist_ok=True)
     events = event_rows(results)
     runs = run_rows(results)

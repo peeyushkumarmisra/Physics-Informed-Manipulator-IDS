@@ -1,8 +1,10 @@
-# =============================================================================
-#  setup.py - Python package with no executables
-# -----------------------------------------------------------------------------
-#  A library only: ids_experiments' MitM node imports it.
-# =============================================================================
+"""
+setup.py
+What:  Installs ids_attacks with colcon; a library only, imported by the MitM node in
+       ids_experiments.
+Core:  none
+Shell: setup call
+"""
 
 from setuptools import find_packages, setup
 

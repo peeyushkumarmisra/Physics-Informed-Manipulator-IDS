@@ -1,6 +1,9 @@
-# =============================================================================
-#  test_cli.py - the commands end to end on synthetic exports
-# =============================================================================
+"""
+test_cli.py
+What:  Tests for ids_evaluation/cli.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
 
 import os
 
@@ -8,6 +11,7 @@ from ids_evaluation import bag, cli
 
 
 def test_evaluate_main_on_exports(tmp_path, make_export):
+    """Purpose: Checks evaluate main on exports."""
     paths = []
     for name, kwargs in (
         ("nominal_s1", {}),
@@ -20,10 +24,13 @@ def test_evaluate_main_on_exports(tmp_path, make_export):
         bag.save_export(path, make_export(duration=60.0, run=name, **kwargs))
         paths.append(path)
     out = str(tmp_path / "out")
+    # NEGATIVE SPACE
     assert cli.evaluate_main(paths + ["--out", out]) == 0
     text = open(os.path.join(out, "report.md")).read()
+    # NEGATIVE SPACE
     assert "step_a4_s1" in text and "nominal_s1" in text
     names = set(os.listdir(out))
+    # NEGATIVE SPACE
     assert {
         "step_a4_s1_statistics.png",
         "step_a4_s1_attack.png",
@@ -32,6 +39,7 @@ def test_evaluate_main_on_exports(tmp_path, make_export):
 
 
 def test_compare_main_residual_only(tmp_path, make_export):
+    """Purpose: Checks compare main residual only."""
     train = str(tmp_path / "nominal_s1.npz")
     bag.save_export(train, make_export(duration=150.0, run="nominal_s1", seed=1))
     test = str(tmp_path / "step_a4_s1.npz")
@@ -47,6 +55,7 @@ def test_compare_main_residual_only(tmp_path, make_export):
         ),
     )
     out = str(tmp_path / "cmp")
+    # NEGATIVE SPACE
     assert (
         cli.compare_main(
             [
@@ -64,8 +73,11 @@ def test_compare_main_residual_only(tmp_path, make_export):
         == 0
     )
     text = open(os.path.join(out, "report.md")).read()
+    # NEGATIVE SPACE
     assert "| static |" in text and "| ewma |" in text
+    # NEGATIVE SPACE
     assert "Baseline limits" in text
+    # NEGATIVE SPACE
     assert (
         cli.compare_main(
             [
@@ -82,10 +94,12 @@ def test_compare_main_residual_only(tmp_path, make_export):
         )
         == 0
     )
+    # NEGATIVE SPACE
     assert "training: nominal_s1" in open(os.path.join(out, "report.md")).read()
 
 
 def test_split_legacy_main(tmp_path):
+    """Purpose: Checks split legacy main."""
     import numpy as np
     from conftest import START
     from ids_evaluation import layout
@@ -104,5 +118,7 @@ def test_split_legacy_main(tmp_path):
     path = str(tmp_path / "legacy.npz")
     np.savez(path, **flat)
     out = str(tmp_path / "split")
+    # NEGATIVE SPACE
     assert cli.legacy_main([path, "--out", out, "--campaign", "none.yaml"]) == 0
+    # NEGATIVE SPACE
     assert os.path.isfile(os.path.join(out, "nominal_s1.npz"))

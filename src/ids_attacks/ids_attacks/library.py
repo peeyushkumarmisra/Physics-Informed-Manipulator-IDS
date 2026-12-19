@@ -1,23 +1,15 @@
-# =============================================================================
-#  library.py - the ten attack kinds and their ground truth (C19)
-# -----------------------------------------------------------------------------
-#  Effect on the forwarded setpoint of each attacked joint, t = time since the
-#  attack started, m = magnitude:
-#    step         q += m
-#    ramp         q += m*t,  v += m                 (m in rad/s)
-#    sine         q += m*sin(2*pi*f*t), v += its derivative
-#    scaling      q = q0 + m*(q - q0), v = m*v       (q0 = position at the start)
-#    freeze       hold the sample from the attack start (v = 0)
-#    replay       loop the samples of the `lag` seconds before the attack
-#    delay        forward the sample from `lag` seconds earlier
-#    noise        q += normal(0, m), seeded by scenario seed and event id
-#    coordinated  q += m_i on two or more joints (per-joint magnitudes)
-#    drift_mimic  q -= c(t)*v, c(t) = m*min(t/duration, 1): looks like growing
-#                 viscous friction, the slow change the IDS is built to tolerate
-#  Why it matters: the IDS must be tested against attacks shaped to look like normal
-#  behaviour (freeze, replay, delay, drift_mimic), not only against obvious steps.
-#  Times are seconds after the first trusted reference; at most one attack is active.
-# =============================================================================
+"""
+library.py
+What:  The ten attack kinds and their ground truth (C19). On each attacked joint, with t the time
+       since the attack started and m its magnitude: step q += m; ramp q += m*t, v += m; sine q +=
+       m*sin(2*pi*f*t); scaling q = q0 + m*(q - q0), v = m*v; freeze holds the start sample; replay
+       loops the `lag` seconds before the attack; delay forwards the sample from `lag` seconds
+       earlier; noise q += normal(0, m); coordinated q += m_i on two or more joints; drift_mimic q
+       -= c(t)*v with c(t) = m*min(t/duration, 1), which looks like growing viscous friction. Times
+       are seconds after the first trusted reference; at most one attack is active.
+Core:  make_attack, Attack, Truth, AttackSchedule.apply, AttackSchedule._effect
+Shell: none
+"""
 
 from collections import deque
 from dataclasses import dataclass
@@ -30,7 +22,6 @@ PARAMS = load("ids_attacks", "library")
 NUMERICS = load("common", "numerics")
 ROBOT = load("common", "robot")
 
-# Every kind the scenario format accepts.
 KINDS = (
     "step",
     "ramp",
@@ -43,14 +34,15 @@ KINDS = (
     "coordinated",
     "drift_mimic",
 )
-# Kinds that need a history of past samples.
 LAGGED = ("replay", "delay")
 DOF = ROBOT.dof
 
 
-# One attack event; joints are 0-based (0 = a1).
+# TYPED
 @dataclass(frozen=True)
 class Attack:
+    """One validated attack event; joints are 0-based (0 = a1)."""
+
     event_id: int
     kind: str
     joints: tuple
@@ -64,21 +56,47 @@ class Attack:
 
     @property
     def end(self):
+        """
+        Purpose:    Gives the time the attack stops.
+        Input:      None (uses start and duration).
+        Output:     float s.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.start + self.duration
 
     def active(self, t):
+        """
+        Purpose:    Tells whether the attack applies at time t (start inclusive, end exclusive).
+        Input:      t float s since the first trusted reference.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.start <= t < self.end
 
     def joint_magnitudes(self):
+        """
+        Purpose:    Gives one magnitude per attacked joint, so per-joint (coordinated) and single
+                    magnitudes are handled alike.
+        Input:      None.
+        Output:     tuple of float, one per joint in `joints`.
+        Complexity: O(joints).
+        Hazards:    None.
+        """
         if self.magnitudes:
             return tuple(self.magnitudes)
         return (self.magnitude,) * len(self.joints)
 
 
-# Ground truth for one forwarded sample, published on /attack/truth and used only to score the
-# IDS.
+# TYPED
 @dataclass(frozen=True)
 class Truth:
+    """
+    Ground truth for one forwarded sample, published on /attack/truth and used only to score the
+    IDS.
+    """
+
     attack_active: bool
     kind: str
     joint_mask: tuple
@@ -90,13 +108,19 @@ NO_ATTACK = Truth(False, "", (False,) * DOF, 0.0, 0)
 
 
 def _finite(value, what):
+    """
+    Purpose:    Rejects values that are not finite numbers before they reach an attack.
+    Input:      value any; what str, field name for the error message.
+    Output:     float.
+    Complexity: O(1).
+    Hazards:    ValueError for bools, non-numbers, NaN and infinity.
+    """
+    # CONTRACT
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError(f"{what} must be a finite number")
     return float(value)
 
 
-# Build and validate one attack: unknown kinds, joints outside a1..a7, missing or non-finite
-# magnitudes and missing lags are rejected.
 def make_attack(
     event_id,
     kind,
@@ -109,6 +133,21 @@ def make_attack(
     magnitudes=(),
     seed=0,
 ):
+    """
+    Purpose:    Builds and validates one attack from a scenario file, so a bad scenario fails
+                before the run starts.
+    Input:      event_id int >= 1; kind str in KINDS; joints iterable of 0-based joint numbers;
+                magnitude float or None (max of magnitudes); start, duration float s; frequency
+                float Hz (sine); lag float s (replay, delay); magnitudes per-joint floats; seed int
+                (noise).
+    Output:     Attack.
+    Complexity: O(joints) time and memory.
+    Hazards:    ValueError on unknown kinds, joints outside a1..a7 or repeated, non-finite numbers,
+                duration <= 0, coordinated with fewer than two joints, sine without frequency,
+                non-positive scaling, negative noise or drift magnitudes, and replay or delay
+                without lag.
+    """
+    # CONTRACT
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}")
     if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 1:
@@ -150,10 +189,20 @@ def make_attack(
     )
 
 
-# All attacks of a scenario, sorted by start time.
 class AttackSchedule:
+    """
+    All attacks of one scenario, sorted by start time, applied to the forwarded setpoint stream.
+    """
 
     def __init__(self, attacks=()):
+        """
+        Purpose:    Sorts the attacks and sizes the sample history the lagged kinds need.
+        Input:      attacks iterable of Attack.
+        Output:     None.
+        Complexity: O(n log n) time, O(n) memory in the number of attacks.
+        Hazards:    History covers the longest lag plus one second; a longer lag added later would
+                    be cut short.
+        """
         self._attacks = sorted(attacks, key=lambda a: a.start)
         lags = [a.lag for a in self._attacks if a.kind in LAGGED]
         self._keep = (max(lags) + 1.0) if lags else 1.0
@@ -162,17 +211,38 @@ class AttackSchedule:
 
     @property
     def attacks(self):
+        """
+        Purpose:    Lists the scheduled attacks in start order.
+        Input:      None.
+        Output:     list of Attack (a copy).
+        Complexity: O(n).
+        Hazards:    None.
+        """
         return list(self._attacks)
 
     def current(self, t):
+        """
+        Purpose:    Finds the attack active at time t.
+        Input:      t float s.
+        Output:     Attack or None.
+        Complexity: O(n) in the number of attacks.
+        Hazards:    Overlapping attacks are not supported; the earliest-starting one wins.
+        """
         for attack in self._attacks:
             if attack.active(t):
                 return attack
         return None
 
-    # Return the (possibly falsified) position, velocity and acceleration plus the truth. The
-    # inputs are never modified.
     def apply(self, t, position, velocity, acceleration=None):
+        """
+        Purpose:    Falsifies one forwarded sample and reports the truth for scoring.
+        Input:      t float s; position (7,) float rad; velocity (7,) float rad/s; acceleration
+                    (7,) float rad/s^2 or None (zeros).
+        Output:     (q, v, a, Truth): the possibly falsified (7,) arrays and the ground truth.
+        Complexity: O(dof + h) time in the history length h, O(h) memory.
+        Hazards:    Inputs are never modified; samples must arrive in time order for replay and
+                    delay to be right.
+        """
         q = np.array(position, dtype=float)
         v = np.array(velocity, dtype=float)
         a = np.zeros(DOF) if acceleration is None else np.array(acceleration, dtype=float)
@@ -193,9 +263,15 @@ class AttackSchedule:
         mask = tuple(i in attack.joints for i in range(DOF))
         return q2, v2, a2, Truth(True, attack.kind, mask, attack.magnitude, attack.event_id)
 
-    # State taken when an attack begins: the start sample, the replay window and the seeded
-    # noise generator.
     def _start(self, attack, q, v, a):
+        """
+        Purpose:    Captures the state an attack needs at its start: the start sample, the replay
+                    window and the seeded noise generator.
+        Input:      attack Attack; q, v, a (7,) float arrays at the start.
+        Output:     dict of state.
+        Complexity: O(h) time and memory for replay, O(1) otherwise.
+        Hazards:    An empty replay window falls back to the oldest recorded sample.
+        """
         state = {"q0": q.copy(), "v0": v.copy(), "a0": a.copy()}
         if attack.kind == "replay":
             t0 = attack.start - attack.lag
@@ -207,8 +283,14 @@ class AttackSchedule:
             state["rng"] = np.random.default_rng([attack.seed, attack.event_id])
         return state
 
-    # The recorded sample closest to time t (for replay and delay).
     def _lagged(self, t):
+        """
+        Purpose:    Finds the recorded sample at or just before time t, for replay and delay.
+        Input:      t float s.
+        Output:     tuple (t, q, v, a) from the history.
+        Complexity: O(h) time, O(1) memory.
+        Hazards:    Returns the oldest sample when t is older than the history.
+        """
         target = None
         for sample in self._history:
             if sample[0] <= t:
@@ -217,8 +299,17 @@ class AttackSchedule:
                 break
         return target if target is not None else self._history[0]
 
-    # The formulas of the table above, for one joint.
     def _effect(self, attack, state, j, m, t, tau, q, v, a, q2, v2, a2):
+        """
+        Purpose:    Applies the formula of one attack kind to one joint (see the file header).
+        Input:      attack Attack; state dict from _start; j int joint; m float magnitude; t, tau
+                    float s (absolute, since attack start); q, v, a (7,) original arrays; q2, v2,
+                    a2 (7,) arrays written in place.
+        Output:     None; q2, v2, a2 are updated.
+        Complexity: O(1) per joint, O(window) for replay.
+        Hazards:    drift_mimic divides by the attack duration, which make_attack guarantees is
+                    positive.
+        """
         kind = attack.kind
         if kind in ("step", "coordinated"):
             q2[j] += m

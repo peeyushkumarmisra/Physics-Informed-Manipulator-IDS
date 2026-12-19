@@ -1,3 +1,12 @@
+"""
+checks.py
+What:  Checks one SROS2 enclave as Cyclone DDS will see it: files present, certificate subject,
+       signer, validity and key, signed permissions and governance, the grant for this enclave and
+       its domains.
+Core:  signed_content, _domain_ids, _parse_time
+Shell: verify_smime, find_enclaves, check_enclave
+"""
+
 from dataclasses import dataclass
 import email
 import os
@@ -27,13 +36,23 @@ REQUIRED = (
 )
 
 
+# TYPED
 @dataclass(frozen=True)
 class Finding:
+    """One check result: passed or not, and what was checked."""
+
     ok: bool
     text: str
 
 
 def signed_content(data):
+    """
+    Purpose:    Extracts the signed XML from an S/MIME multipart/signed document.
+    Input:      data bytes, the .p7s file.
+    Output:     bytes, the XML with LF line ends.
+    Complexity: O(size).
+    Hazards:    ValueError when the file is not multipart/signed.
+    """
     message = email.message_from_bytes(data)
     if not message.is_multipart():
         raise ValueError("not an S/MIME multipart/signed document")
@@ -42,6 +61,13 @@ def signed_content(data):
 
 
 def verify_smime(path, ca_path, openssl="openssl"):
+    """
+    Purpose:    Verifies an S/MIME signature against a CA with openssl.
+    Input:      path str; ca_path str; openssl str, the executable.
+    Output:     bool, or None when openssl is not installed.
+    Complexity: One openssl process.
+    Hazards:    None.
+    """
     if shutil.which(openssl) is None:
         return None
     result = subprocess.run(
@@ -65,16 +91,37 @@ def verify_smime(path, ca_path, openssl="openssl"):
 
 
 def _domain_ids(element, path):
+    """
+    Purpose:    Collects the DDS domain ids listed under an XML element.
+    Input:      element ElementTree Element; path str, an ElementTree path.
+    Output:     set of int.
+    Complexity: O(elements).
+    Hazards:    ValueError for non-integer ids.
+    """
     return {int(e.text) for e in element.iterfind(path)}
 
 
 def _parse_time(text):
+    """
+    Purpose:    Reads a validity time in the keystore's format.
+    Input:      text str.
+    Output:     naive datetime (UTC).
+    Complexity: O(1).
+    Hazards:    ValueError for other formats.
+    """
     import datetime
 
     return datetime.datetime.strptime(text.strip(), TIME_FORMAT)
 
 
 def find_enclaves(keystore):
+    """
+    Purpose:    Lists the enclaves under a keystore (folders holding a key.pem).
+    Input:      keystore str.
+    Output:     sorted list of str, such as /cell/robot.
+    Complexity: O(files).
+    Hazards:    None.
+    """
     base = os.path.join(keystore, "enclaves")
     found = []
     for d, _, files in os.walk(base):
@@ -84,11 +131,27 @@ def find_enclaves(keystore):
 
 
 def check_enclave(keystore, enclave, domain_id=None, now=None, openssl="openssl"):
+    """
+    Purpose:    Runs every check on one enclave and returns the findings.
+    Input:      keystore str; enclave str; domain_id int or None, the domain this container joins;
+                now datetime or None; openssl str.
+    Output:     list of Finding.
+    Complexity: O(file sizes) plus two openssl runs.
+    Hazards:    Stops early when files are missing or the signed XML cannot be read; S/MIME checks
+                pass with a note when openssl is absent.
+    """
     now = (now or utc_now()).replace(tzinfo=None)
     directory = enclave_dir(keystore, enclave)
     out = []
 
     def add(ok, text):
+        """
+        Purpose:    Appends one finding.
+        Input:      ok any truthy value; text str.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         out.append(Finding(bool(ok), text))
 
     missing = [f for f in REQUIRED if not os.path.isfile(os.path.join(directory, f))]
@@ -102,7 +165,7 @@ def check_enclave(keystore, enclave, domain_id=None, now=None, openssl="openssl"
     )
     if missing:
         return out
-    path = lambda name: os.path.join(directory, name)  # noqa: E731
+    path = lambda name: os.path.join(directory, name)
     cert, key = load_cert(path("cert.pem")), load_key(path("key.pem"))
     identity_ca = load_cert(path("identity_ca.cert.pem"))
     add(cert.subject == common_name(enclave), f"certificate subject is CN={enclave}")

@@ -1,3 +1,12 @@
+"""
+plc_planner.py
+What:  The ROS PLC planner (pre-OpenPLC path): waits for the robot, the description and the
+       gripper, solves the station poses, then streams /plc/reference every scan and drives the
+       gripper; it can mirror the reference onto the monitor domain.
+Core:  none (logic in sequencer.py, kinematics.py, trajectory.py)
+Shell: PlcPlanner, main
+"""
+
 import numpy as np
 from rclpy.context import Context
 from rclpy.node import Node
@@ -27,8 +36,18 @@ VELOCITY_LIMITS = np.array(ROBOT.velocity_limits_rad_s)
 
 
 class PlcPlanner(Node):
+    """ROS node that plays the shuttle program as a PLC would."""
 
     def __init__(self):
+        """
+        Purpose:    Declares the cell parameters, creates publishers, subscriptions, the set_pose
+                    client and, if asked, a mirror node on another DDS domain.
+        Input:      None; ROS parameters for timing, stations, payload, gripper and mirror_domain.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    mirror_domain < 0 disables the mirror; the mirror node runs in its own rclpy
+                    context.
+        """
         super().__init__("plc_planner")
         self.declare_parameter("scan_period", CELL.scan_period_s)
         self.declare_parameter("start_delay", PARAMS.start_delay_s)
@@ -101,20 +120,49 @@ class PlcPlanner(Node):
         self.get_logger().info("waiting for /joint_states, /robot_description and the gripper")
 
     def _on_joint_states(self, msg):
+        """
+        Purpose:    Keeps the latest arm position once all seven joints are present.
+        Input:      msg sensor_msgs JointState.
+        Output:     None.
+        Complexity: O(joints).
+        Hazards:    None.
+        """
         positions = dict(zip(msg.name, msg.position))
         if all(j in positions for j in JOINTS):
             self._joint_positions = np.array([positions[j] for j in JOINTS])
 
     def _on_description(self, msg):
+        """
+        Purpose:    Keeps the robot description for the kinematics.
+        Input:      msg std_msgs String.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         self._description = msg.data
 
     def _on_gripper_state(self, msg):
+        """
+        Purpose:    Tracks and logs the gripper state.
+        Input:      msg std_msgs String.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         if msg.data != self._gripper_state:
             self.get_logger().info(f"gripper {msg.data}")
         self._gripper_state = msg.data
 
     def _prepare(self):
-        p = lambda name: self.get_parameter(name).value  # noqa: E731
+        """
+        Purpose:    Solves the station poses, sizes move durations to the speed limits and builds
+                    the sequencer.
+        Input:      None; reads the node parameters.
+        Output:     None.
+        Complexity: Several IK solves.
+        Hazards:    IkError when a station is unreachable.
+        """
+        p = lambda name: self.get_parameter(name).value
         kinematics = Kinematics(self._description)
         start = self._joint_positions.copy()
         targets = station_targets(
@@ -148,6 +196,14 @@ class PlcPlanner(Node):
         )
 
     def _scan(self):
+        """
+        Purpose:    One PLC scan: runs the start-up gate until ready, then publishes the reference
+                    and the gripper commands.
+        Input:      None (timer callback).
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    Warns once if the gripper never reports detached.
+        """
         now = self.get_clock().now()
         t = now.nanoseconds * UNITS.ns_to_s
         if self._sequencer is None:
@@ -197,6 +253,13 @@ class PlcPlanner(Node):
             )
 
     def _seat(self, xy):
+        """
+        Purpose:    Asks Gazebo to put the part back on its pad.
+        Input:      xy (2,) float m.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    Warns once and skips when the set_pose service is not available.
+        """
         if not self._seat_client.service_is_ready():
             self._warn_seat("the set_pose service is not available: the part is not re-seated")
             return
@@ -210,17 +273,38 @@ class PlcPlanner(Node):
         self._seat_client.call_async(request).add_done_callback(self._seated)
 
     def _seated(self, future):
+        """
+        Purpose:    Checks the set_pose reply.
+        Input:      future rclpy Future.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    Warns once on failure.
+        """
         result = future.result()
         if result is None or not result.success:
             self._warn_seat("set_pose did not re-seat the part")
 
     def _warn_seat(self, text):
+        """
+        Purpose:    Logs a seating problem only the first time.
+        Input:      text str.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         if not self._seat_warned:
             self._seat_warned = True
             self.get_logger().warn(text)
 
 
 def main(args=None):
+    """
+    Purpose:    Entry point: runs the planner and its mirror node until SIGINT or SIGTERM.
+    Input:      args list or None.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    None.
+    """
     init(args=args)
     stop = StopFlag()
     planner = PlcPlanner()

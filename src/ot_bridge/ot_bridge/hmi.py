@@ -1,3 +1,11 @@
+"""
+hmi.py
+What:  A read-only web HMI for the cell: polls the PLC and shows the alarm, run, safe stop, step,
+       payload, gripper and robot status; /state gives the same as JSON.
+Core:  none
+Shell: CellState, make_handler, poll_loop, main
+"""
+
 import argparse
 import html
 import http.server
@@ -24,8 +32,16 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
 
 
 class CellState:
+    """The latest PLC snapshot, shared between the poller and the web server."""
 
     def __init__(self):
+        """
+        Purpose:    Starts with an empty, disconnected snapshot.
+        Input:      None.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         self.lock = threading.Lock()
         self.data = {
             "alarm": False,
@@ -40,6 +56,13 @@ class CellState:
         }
 
     def update(self, store):
+        """
+        Purpose:    Reads the PLC and replaces the snapshot.
+        Input:      store register store.
+        Output:     None.
+        Complexity: Several Modbus reads.
+        Hazards:    On a read failure the old values stay and connected becomes False.
+        """
         try:
             command = read_command(store)
             status = read_status(store)
@@ -61,16 +84,47 @@ class CellState:
             self.data = new
 
     def snapshot(self):
+        """
+        Purpose:    Gives a copy of the snapshot.
+        Input:      None.
+        Output:     dict.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         with self.lock:
             return dict(self.data)
 
 
 def make_handler(state):
+    """
+    Purpose:    Builds the HTTP handler class bound to a state.
+    Input:      state CellState.
+    Output:     BaseHTTPRequestHandler subclass.
+    Complexity: O(1).
+    Hazards:    None.
+    """
+
     class Handler(http.server.BaseHTTPRequestHandler):
+        """Serves the HMI page and the JSON state."""
+
         def log_message(self, *args):
+            """
+            Purpose:    Silences the per-request log.
+            Input:      args any.
+            Output:     None.
+            Complexity: O(1).
+            Hazards:    None.
+            """
             pass
 
         def do_GET(self):
+            """
+            Purpose:    Answers one GET: JSON for /state, the HTML page otherwise.
+            Input:      None (request on self).
+            Output:     None; writes the response.
+            Complexity: O(page size).
+            Hazards:    None.
+            """
             data = state.snapshot()
             if self.path.startswith("/state"):
                 body = json.dumps(data).encode()
@@ -99,12 +153,26 @@ def make_handler(state):
 
 
 def poll_loop(state, store, period, stop):
+    """
+    Purpose:    Polls the PLC until stopped.
+    Input:      state CellState; store register store; period float s; stop threading.Event.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    None.
+    """
     while not stop.is_set():
         state.update(store)
         stop.wait(period)
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point: starts the poller and the web server.
+    Input:      argv list or None.
+    Output:     int exit code 0.
+    Complexity: Runs until Ctrl-C.
+    Hazards:    Listens on all interfaces; only the HMI port is published to Windows.
+    """
     parser = argparse.ArgumentParser(description="Read-only web HMI for the robot cell.")
     parser.add_argument("--plc-host", default="10.203.10.20")
     parser.add_argument("--plc-port", type=int, default=MODBUS.port)

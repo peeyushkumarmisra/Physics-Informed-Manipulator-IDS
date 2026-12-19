@@ -1,3 +1,11 @@
+"""
+runs.py
+What:  One run on disk: its id and folder, the per-run scenario and controller files, finding
+       completed runs, and stopping a Gazebo left over from the last run.
+Core:  run_id, controllers_for_run
+Shell: prepare_run, read_summary, completed_run, gazebo_processes, _signal, stop_gazebo
+"""
+
 import copy
 from dataclasses import dataclass
 import os
@@ -34,8 +42,11 @@ BAG_TOPICS = (
 )
 
 
+# TYPED
 @dataclass(frozen=True)
 class RunFiles:
+    """Paths of the files that belong to one run."""
+
     directory: str
     scenario_file: str
     controllers_file: str
@@ -44,12 +55,28 @@ class RunFiles:
 
 
 def run_id(name, seed, now):
+    """
+    Purpose:    Names a run folder: time stamp, scenario name and seed.
+    Input:      name str; seed int; now datetime.
+    Output:     str, e.g. 20261120-101010_nominal_s1.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return f"{now:%Y%m%d-%H%M%S}_{name}_s{seed}"
 
 
 def controllers_for_run(
     template, seed, halt_on_alarm, measurement_topic=None, reference_topic=None
 ):
+    """
+    Purpose:    Makes the controller parameters for one run from the template: noise seed, halt on
+                alarm and the reference and measurement topics the scenario wiring needs.
+    Input:      template dict, controllers.yaml; seed int; halt_on_alarm bool; measurement_topic
+                str or None; reference_topic str or None.
+    Output:     dict, a deep copy with the run's values.
+    Complexity: O(size of the template).
+    Hazards:    KeyError if the template has no reference_tracking_controller.
+    """
     config = copy.deepcopy(template)
     params = config["reference_tracking_controller"]["ros__parameters"]
     params["noise_seed"] = int(seed)
@@ -62,6 +89,14 @@ def controllers_for_run(
 
 
 def prepare_run(output_dir, scenario, controllers_template, halt_on_alarm, now):
+    """
+    Purpose:    Creates the run folder and writes its scenario and controller files.
+    Input:      output_dir str; scenario dict; controllers_template str path; halt_on_alarm bool;
+                now datetime.
+    Output:     RunFiles.
+    Complexity: O(file sizes).
+    Hazards:    FileExistsError if the folder already exists; OSError on write failures.
+    """
     directory = os.path.join(output_dir, run_id(scenario["name"], scenario["seed"], now))
     os.makedirs(directory)
     files = RunFiles(
@@ -92,6 +127,13 @@ def prepare_run(output_dir, scenario, controllers_template, halt_on_alarm, now):
 
 
 def read_summary(directory):
+    """
+    Purpose:    Reads a run's summary.yaml.
+    Input:      directory str.
+    Output:     dict or None when there is no summary.
+    Complexity: O(size).
+    Hazards:    yaml.YAMLError on a broken file.
+    """
     path = os.path.join(directory, "summary.yaml")
     if not os.path.isfile(path):
         return None
@@ -100,6 +142,13 @@ def read_summary(directory):
 
 
 def completed_run(output_dir, name, seed):
+    """
+    Purpose:    Finds the newest complete run of a scenario and seed, so a campaign can skip it.
+    Input:      output_dir str; name str; seed int.
+    Output:     str folder or None.
+    Complexity: O(folders).
+    Hazards:    None.
+    """
     if not os.path.isdir(output_dir):
         return None
     for entry in sorted(os.listdir(output_dir), reverse=True):
@@ -113,6 +162,13 @@ def completed_run(output_dir, name, seed):
 
 
 def gazebo_processes(proc_root="/proc", own_pid=None):
+    """
+    Purpose:    Lists the pids of running `gz sim` processes by reading /proc.
+    Input:      proc_root str; own_pid int or None.
+    Output:     sorted list of int.
+    Complexity: O(processes).
+    Hazards:    Processes that end during the scan are skipped.
+    """
     own_pid = os.getpid() if own_pid is None else own_pid
     found = []
     for entry in os.listdir(proc_root):
@@ -129,6 +185,13 @@ def gazebo_processes(proc_root="/proc", own_pid=None):
 
 
 def _signal(kill, pids, sig):
+    """
+    Purpose:    Sends a signal to each pid, ignoring ones already gone.
+    Input:      kill callable; pids list of int; sig int.
+    Output:     None.
+    Complexity: O(pids).
+    Hazards:    None.
+    """
     for pid in pids:
         try:
             kill(pid, sig)
@@ -143,6 +206,14 @@ def stop_gazebo(
     kill=os.kill,
     sleep=time.sleep,
 ):
+    """
+    Purpose:    Stops a leftover Gazebo: SIGTERM, wait up to the timeout, then SIGKILL and a settle
+                pause.
+    Input:      timeout, settle float s; find, kill, sleep callables (stand-ins for tests).
+    Output:     list of int, the pids found at the start.
+    Complexity: O(timeout / poll period) polls.
+    Hazards:    Kills every `gz sim` process in the container, not only this run's.
+    """
     pids = find()
     if not pids:
         return []

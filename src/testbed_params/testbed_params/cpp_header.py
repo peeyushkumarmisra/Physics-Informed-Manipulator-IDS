@@ -73,7 +73,7 @@ def render_header(tree, package):
     Hazards:    A package with no block of its own still gets the common blocks.
     """
     parts = [
-        "// params.hpp: generated from params.yaml at build time; edit params.yaml, not this file.",
+        "// params.hpp: generated from params.yaml at build time; edit params.yaml instead.",
         "#pragma once",
         "#include <array>",
         "#ifndef TESTBED_PARAMS_COMMON_",

@@ -1,15 +1,15 @@
-# =============================================================================
-#  metrics.py - detection, latency, attribution and false alarms (C18)
-# -----------------------------------------------------------------------------
-#  Definitions (docs/v1.4.md):
-#  - An attack is detected if an alarm onset falls in [start, end + grace]; latency =
-#    onset - start (0 if an alarm was already active at the start).
-#  - Attributed: the primary joint at that onset is an attacked joint.
-#  - Before attack end: the onset came while the attack was still active, not from the
-#    transient when it stopped.
-#  - False alarm: an onset after the detector warm-up and outside every
-#    [start, end + tail]; the rate is per hour of that observed time.
-# =============================================================================
+"""
+metrics.py
+What:  Detection, latency, attribution and false alarms (C18). An attack is detected when an alarm
+       onset falls in [start, end + grace]; latency is onset - start (0 when an alarm was already
+       active at the start); attributed when the primary joint at that onset is an attacked joint;
+       before attack end when the onset came while the attack was active; a false alarm is an onset
+       after the warm-up and outside every [start, end + tail], counted per hour of that observed
+       time.
+Core:  Event, Episode, EventResult, InstanceResult, events_from_truth, episodes, _in_windows,
+       _overlap, evaluate_instance, per_joint_table, false_alarm_table
+Shell: none
+"""
 
 from dataclasses import dataclass, field
 import math
@@ -23,8 +23,13 @@ PARAMS = load("ids_evaluation", "metrics")
 UNITS = load("common", "units")
 
 
+# TYPED
 @dataclass(frozen=True)
 class Event:
+    """
+    One attack event from the truth stream: id, kind, joints, magnitude, start and end in seconds.
+    """
+
     event_id: int
     kind: str
     joints: tuple
@@ -33,15 +38,21 @@ class Event:
     end: float
 
 
+# TYPED
 @dataclass(frozen=True)
 class Episode:
+    """One alarm episode: onset, end and the primary joint at the onset."""
+
     start: float
     end: float
     primary: int
 
 
+# TYPED
 @dataclass
 class EventResult:
+    """How one detector did on one attack event."""
+
     event: Event
     detected: bool
     latency: float
@@ -51,8 +62,11 @@ class EventResult:
     before_end: bool = False
 
 
+# TYPED
 @dataclass
 class InstanceResult:
+    """How one detector did on one run: event results, false alarms and armed time."""
+
     instance: str
     events: list = field(default_factory=list)
     false_alarms: list = field(default_factory=list)
@@ -63,17 +77,38 @@ class InstanceResult:
 
     @property
     def false_alarms_per_hour(self):
+        """
+        Purpose:    False alarms per hour of observed time.
+        Input:      None.
+        Output:     float, NaN when nothing was observed.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         if self.observed_hours <= 0.0:
             return math.nan
         return len(self.false_alarms) / self.observed_hours
 
     @property
     def alarm_fraction(self):
+        """
+        Purpose:    Share of armed windows that were in alarm.
+        Input:      None.
+        Output:     float, NaN when there were no armed windows.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.alarm_windows / self.armed_windows if self.armed_windows else math.nan
 
 
-# Attack events from the truth changes; an event still active at the end of the run stays open.
 def events_from_truth(attack, start=0.0):
+    """
+    Purpose:    Turns the truth stream into attack events; an event still active at the end of the
+                run stays open (end = inf).
+    Input:      attack (n, ATTACK_COLUMNS) array; start float s subtracted from every time.
+    Output:     list of Event.
+    Complexity: O(n).
+    Hazards:    None.
+    """
     rows = np.asarray(attack, dtype=float).reshape(-1, layout.ATTACK_COLUMNS)
     events = []
     current = None
@@ -96,8 +131,15 @@ def events_from_truth(attack, start=0.0):
     return events
 
 
-# Alarm episodes: onset, end and primary joint.
 def episodes(t, alarm, primary):
+    """
+    Purpose:    Finds the alarm episodes: onset, end and primary joint.
+    Input:      t (n,) float s; alarm (n,) 0/1; primary (n,) int.
+    Output:     list of Episode.
+    Complexity: O(n).
+    Hazards:    The last window's length is the median step, or the window period for a single
+                sample.
+    """
     t = np.asarray(t, dtype=float)
     a = np.asarray(alarm) > 0.5
     if not a.any():
@@ -112,18 +154,30 @@ def episodes(t, alarm, primary):
 
 
 def _in_windows(x, windows):
+    """
+    Purpose:    Tells whether a time falls in any of the windows.
+    Input:      x float; windows list of (lo, hi).
+    Output:     bool.
+    Complexity: O(windows).
+    Hazards:    None.
+    """
     return any(a <= x <= b for a, b in windows)
 
 
 def _overlap(a, b, windows):
+    """
+    Purpose:    Total time of [a, b] that the windows cover.
+    Input:      a, b float; windows list of (lo, hi).
+    Output:     float s.
+    Complexity: O(windows).
+    Hazards:    Overlapping windows are counted twice.
+    """
     total = 0.0
     for lo, hi in windows:
         total += max(0.0, min(b, hi) - max(a, lo))
     return total
 
 
-# Score one detector on one run. Only armed windows count; detection starts warmup seconds
-# after arming, as in the live IDS.
 def evaluate_instance(
     name,
     t,
@@ -134,6 +188,15 @@ def evaluate_instance(
     tail=PARAMS.tail_s,
     horizon=None,
 ):
+    """
+    Purpose:    Scores one detector on one run. Only armed windows count, and detection starts
+                warmup seconds after arming, as in the live IDS.
+    Input:      name str; t (n,) float s; status (n, k) status layout; events list of Event;
+                warmup, grace, tail float s; horizon float s or None (the last armed window).
+    Output:     InstanceResult.
+    Complexity: O(n + events * episodes).
+    Hazards:    Returns an empty result when the run was never armed.
+    """
     t = np.asarray(t, dtype=float)
     status = layout.pad_status(status)
     armed = status[:, layout.MODE] == layout.ARMED
@@ -181,8 +244,14 @@ def evaluate_instance(
     return result
 
 
-# Pool events by detector, kind, joints and magnitude.
 def per_joint_table(results):
+    """
+    Purpose:    Pools the event results by detector, kind, joints and magnitude.
+    Input:      results list of (run, InstanceResult).
+    Output:     list of dict rows, sorted.
+    Complexity: O(events log events).
+    Hazards:    None.
+    """
     groups = {}
     for run, r in results:
         for e in r.events:
@@ -208,8 +277,14 @@ def per_joint_table(results):
     return rows
 
 
-# Pool false alarms and observed hours by detector.
 def false_alarm_table(results):
+    """
+    Purpose:    Pools false alarms and observed hours by detector.
+    Input:      results list of (run, InstanceResult).
+    Output:     list of dict rows, sorted by detector.
+    Complexity: O(results).
+    Hazards:    None.
+    """
     pooled = {}
     for run, r in results:
         p = pooled.setdefault(r.instance, [0, 0.0, 0, 0])

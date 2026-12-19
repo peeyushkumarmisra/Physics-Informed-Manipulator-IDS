@@ -1,3 +1,10 @@
+"""
+test_gateway_replica.py
+What:  Tests for ot_bridge/robot_gateway.py and ot_bridge/ids_replica.py, run against the soft PLC.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
+
 import numpy as np
 
 from ids_experiments.sequencer import shuttle_program
@@ -11,7 +18,10 @@ START = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
 
 
 def _program():
+    """Purpose: Builds a pick-and-place program between two random stations."""
+
     def station(seed):
+        """Purpose: Builds a random station near the start pose."""
         r = np.random.default_rng(seed)
         base = START + r.uniform(-0.4, 0.4, 7)
         return {
@@ -24,6 +34,7 @@ def _program():
 
 
 def test_gateway_and_replica_agree_without_an_attack():
+    """Purpose: Checks gateway and replica agree without an attack."""
     truth, control = LocalStore(), LocalStore()
     plc = PlcCore(START, _program(), passes=1)
     gateway, replica = GatewayCore(START), ReplicaCore(START)
@@ -36,10 +47,12 @@ def test_gateway_and_replica_agree_without_an_attack():
         g = gateway.tick(t, control)
         r = replica.tick(t, truth)
         worst = max(worst, float(np.abs(g["position"] - r["position"]).max()))
+    # NEGATIVE SPACE
     assert worst == 0.0
 
 
 def test_setpoint_mitm_diverges_only_on_the_attacked_joint():
+    """Purpose: Checks setpoint mitm diverges only on the attacked joint."""
     truth, control = LocalStore(), LocalStore()
     plc = PlcCore(START, _program(), passes=1)
     gateway, replica = GatewayCore(START), ReplicaCore(START)
@@ -57,13 +70,17 @@ def test_setpoint_mitm_diverges_only_on_the_attacked_joint():
         if 1500 <= k < 3000:
             diffs.append(g["position"] - r["position"])
     diffs = np.array(diffs)
+    # NEGATIVE SPACE
     assert abs(np.abs(diffs[:, joint]).max() - gamma) < 1e-4
+    # NEGATIVE SPACE
     assert np.abs(np.delete(diffs, joint, axis=1)).max() < 1e-9
 
 
 def test_gateway_reports_safe_stop_from_the_coil():
+    """Purpose: Checks gateway reports safe stop from the coil."""
     store = LocalStore()
     PlcCore(START, _program(), passes=1).scan(store)
     store.write_coil(COIL_SAFE_STOP, True)
     out = GatewayCore(START).tick(0.0, store)
+    # NEGATIVE SPACE
     assert out["safe_stop"]

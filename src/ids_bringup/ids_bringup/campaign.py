@@ -1,3 +1,11 @@
+"""
+campaign.py
+What:  Reads the campaign file: single scenarios, families (one attack on each listed joint) and
+       sweeps (joints times magnitudes), checks every resulting scenario and gives the run plan.
+Core:  parse_campaign, scenario_for, resolve, plan, _mapping, _keys, _seeds, _entry
+Shell: load_campaign
+"""
+
 from dataclasses import dataclass
 import fnmatch
 
@@ -32,13 +40,23 @@ OPTIONAL_KEYS = ("cover_torque", "attacker", "halt_on_alarm")
 SWEEP_KEYS = FAMILY_KEYS | {"magnitudes"}
 
 
+# TYPED
 @dataclass(frozen=True)
 class Campaign:
+    """All scenarios of a campaign and the order to run them in."""
+
     entries: dict
     order: tuple
 
 
 def _mapping(value, what):
+    """
+    Purpose:    Accepts a mapping or nothing.
+    Input:      value any; what str, for the error.
+    Output:     dict (empty for None).
+    Complexity: O(1).
+    Hazards:    ValueError for any other type.
+    """
     if value is None:
         return {}
     if not isinstance(value, dict):
@@ -47,12 +65,27 @@ def _mapping(value, what):
 
 
 def _keys(value, allowed, what):
+    """
+    Purpose:    Rejects unknown keys, so typos in the campaign file are caught.
+    Input:      value dict; allowed set of str; what str.
+    Output:     None.
+    Complexity: O(keys).
+    Hazards:    ValueError naming the unknown keys.
+    """
     unknown = set(value) - allowed
     if unknown:
         raise ValueError(f"unknown keys in {what}: {sorted(unknown)}")
 
 
 def _seeds(value, what):
+    """
+    Purpose:    Validates a list of seeds.
+    Input:      value any; what str.
+    Output:     tuple of int.
+    Complexity: O(seeds).
+    Hazards:    ValueError unless a non-empty list of non-negative integers.
+    """
+    # CONTRACT
     if (
         not isinstance(value, list)
         or not value
@@ -63,6 +96,14 @@ def _seeds(value, what):
 
 
 def _entry(name, defaults, spec, attacks):
+    """
+    Purpose:    Builds one campaign entry from the defaults and its own settings, and checks it
+                parses as a scenario.
+    Input:      name str; defaults dict; spec dict; attacks list of dict.
+    Output:     dict entry.
+    Complexity: O(attacks).
+    Hazards:    ValueError prefixed with the scenario name.
+    """
     planner = dict(_mapping(defaults.get("planner"), "defaults.planner"))
     planner.update(_mapping(spec.get("planner"), f"{name}.planner"))
     entry = {
@@ -84,6 +125,13 @@ def _entry(name, defaults, spec, attacks):
 
 
 def scenario_for(entry, seed):
+    """
+    Purpose:    Builds the scenario mapping for one entry and seed and validates it.
+    Input:      entry dict; seed int.
+    Output:     dict, ready for scenario.yaml.
+    Complexity: O(attacks).
+    Hazards:    ValueError from parse_scenario.
+    """
     data = {k: entry[k] for k in ("name", "friction_profile", "duration", "planner", "attacks")}
     for key in OPTIONAL_KEYS:
         if entry.get(key):
@@ -96,6 +144,13 @@ def scenario_for(entry, seed):
 
 
 def parse_campaign(data):
+    """
+    Purpose:    Expands scenarios, families and sweeps into named entries and the run order.
+    Input:      data dict from YAML.
+    Output:     Campaign.
+    Complexity: O(scenarios + families * joints + sweeps * joints * magnitudes).
+    Hazards:    ValueError on unknown keys, duplicate names, or campaign items that name nothing.
+    """
     data = _mapping(data, "campaign file")
     _keys(data, TOP_KEYS, "campaign file")
     defaults = _mapping(data.get("defaults"), "defaults")
@@ -152,17 +207,40 @@ def parse_campaign(data):
 
 
 def load_campaign(path):
+    """
+    Purpose:    Reads and expands a campaign file.
+    Input:      path str.
+    Output:     Campaign.
+    Complexity: As parse_campaign.
+    Hazards:    OSError, yaml.YAMLError or ValueError.
+    """
     with open(path) as f:
         return parse_campaign(yaml.safe_load(f))
 
 
 def resolve(campaign, name, seed):
+    """
+    Purpose:    Gives the scenario mapping for one name and seed.
+    Input:      campaign Campaign; name str; seed int.
+    Output:     dict.
+    Complexity: O(attacks).
+    Hazards:    ValueError for unknown names, listing the known ones.
+    """
+    # CONTRACT
     if name not in campaign.entries:
         raise ValueError(f'unknown scenario {name}; known: {", ".join(sorted(campaign.entries))}')
     return scenario_for(campaign.entries[name], int(seed))
 
 
 def plan(campaign, only=None, seeds=None):
+    """
+    Purpose:    Lists the (name, seed) runs, optionally filtered by names or glob patterns and with
+                other seeds.
+    Input:      campaign Campaign; only list of str patterns or None; seeds list of int or None.
+    Output:     list of (str, int).
+    Complexity: O(entries * patterns).
+    Hazards:    ValueError when no scenario matches.
+    """
     if only:
         candidates = list(campaign.order) + sorted(set(campaign.entries) - set(campaign.order))
         names = [n for n in candidates if any(fnmatch.fnmatchcase(n, p) for p in only)]

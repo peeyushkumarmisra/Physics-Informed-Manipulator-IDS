@@ -1,3 +1,12 @@
+"""
+monitor.py
+What:  Bookkeeping for one run, free of ROS: elapsed time from the first reference, torque
+       saturation, halted windows and per-IDS status counts, plus the warnings and summary written
+       at the end.
+Core:  RunMonitor
+Shell: none
+"""
+
 from testbed_params import load
 
 PARAMS = load("ids_bringup", "monitor")
@@ -9,6 +18,7 @@ EFFORT_LIMITS = ROBOT.effort_limits_nm
 
 
 class RunMonitor:
+    """Counts what happened during one run."""
 
     def __init__(
         self,
@@ -17,6 +27,14 @@ class RunMonitor:
         effort_limits=EFFORT_LIMITS,
         saturation_warning=PARAMS.saturation_warning,
     ):
+        """
+        Purpose:    Sets the run length, the IDS namespaces to watch and the saturation rule.
+        Input:      duration float s; namespaces iterable of str; effort_limits (7,) float N*m;
+                    saturation_warning float, fraction of windows.
+        Output:     None.
+        Complexity: O(namespaces).
+        Hazards:    None.
+        """
         self.duration = float(duration)
         self.first_reference = None
         self.last_reference = None
@@ -35,17 +53,45 @@ class RunMonitor:
 
     @property
     def started(self):
+        """
+        Purpose:    Tells whether a reference has arrived.
+        Input:      None.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.first_reference is not None
 
     @property
     def elapsed(self):
+        """
+        Purpose:    Gives the time covered by the references so far.
+        Input:      None.
+        Output:     float s.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.last_reference - self.first_reference if self.started else 0.0
 
     @property
     def done(self):
+        """
+        Purpose:    Tells whether the run has lasted its duration.
+        Input:      None.
+        Output:     bool.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.started and self.elapsed >= self.duration - NUMERICS.eps
 
     def on_reference(self, stamp):
+        """
+        Purpose:    Counts one reference.
+        Input:      stamp float s.
+        Output:     bool, whether the run is now done.
+        Complexity: O(1).
+        Hazards:    Out-of-order stamps never move the last reference back.
+        """
         if self.first_reference is None:
             self.first_reference = stamp
         self.last_reference = max(stamp, self.last_reference or stamp)
@@ -53,6 +99,14 @@ class RunMonitor:
         return self.done
 
     def on_measurement(self, efforts, halted=False, stamp=None):
+        """
+        Purpose:    Counts one measurement, a halted window after tracking started, and torque at
+                    an effort limit.
+        Input:      efforts (7,) float N*m; halted bool; stamp float s or None.
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    Ignored before the first reference.
+        """
         if not self.started:
             return
         self.measurements += 1
@@ -69,9 +123,23 @@ class RunMonitor:
 
     @property
     def torque_saturation(self):
+        """
+        Purpose:    Gives the fraction of measurement windows with a torque at its limit.
+        Input:      None.
+        Output:     float or None when no measurement arrived.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.saturated / self.measurements if self.measurements else None
 
     def on_status(self, namespace, stamp, mode, alarm):
+        """
+        Purpose:    Counts one IDS status message, its mode and the first alarm.
+        Input:      namespace str; stamp float s; mode int; alarm bool.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    KeyError for a namespace not given at construction.
+        """
         s = self.ids[namespace]
         s["status_messages"] += 1
         name = MODES.get(mode, str(mode))
@@ -82,6 +150,13 @@ class RunMonitor:
                 s["first_alarm"] = round(stamp - self.first_reference, 3)
 
     def progress(self):
+        """
+        Purpose:    One progress line for the log.
+        Input:      None.
+        Output:     str.
+        Complexity: O(namespaces).
+        Hazards:    None.
+        """
         parts = [f"t={self.elapsed:.0f}/{self.duration:.0f} s", f"references {self.references}"]
         if self.halted_windows:
             parts.append(f"halted {self.halted_windows} windows from t={self.first_halt} s")
@@ -90,6 +165,14 @@ class RunMonitor:
         return ", ".join(parts)
 
     def warnings(self):
+        """
+        Purpose:    Lists what makes the run unusable: no reference, no measurement, a saturated
+                    arm, a silent or faulted IDS.
+        Input:      None.
+        Output:     list of str.
+        Complexity: O(namespaces).
+        Hazards:    None.
+        """
         out = []
         if not self.started:
             out.append("no /plc/reference received: check the planner and the gripper start-up")
@@ -109,6 +192,13 @@ class RunMonitor:
         return out
 
     def summary(self, status):
+        """
+        Purpose:    Builds the content of summary.yaml.
+        Input:      status str.
+        Output:     dict.
+        Complexity: O(namespaces).
+        Hazards:    None.
+        """
         return {
             "status": status,
             "duration": self.duration,

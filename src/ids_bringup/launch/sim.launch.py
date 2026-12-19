@@ -1,11 +1,13 @@
-# =============================================================================
-#  sim.launch.py - Gazebo, robot, controllers, bridges and the part
-# -----------------------------------------------------------------------------
-#  Order of start-up: stop any leftover Gazebo -> Gazebo (headless unless gui:=true) ->
-#  robot description and spawn -> joint state broadcaster -> tracking controller ->
-#  payload cube. The part is spawned only after the controller is active, so the
-#  gripper's automatic attach happens with the arm held at home (B16, B21).
-# =============================================================================
+"""
+sim.launch.py
+What:  Starts Gazebo, the robot, its controllers, the bridges and the part, in a strict order: stop
+       any leftover Gazebo, Gazebo (headless unless gui:=true), robot description and spawn, joint
+       state broadcaster, tracking controller, payload. The part is spawned only after the
+       controller is active, so the gripper's automatic attach happens with the arm held at home
+       (B16, B21).
+Core:  _truthy
+Shell: _spawner, _sim, generate_launch_description
+"""
 
 import os
 
@@ -31,11 +33,24 @@ WORLD = "cell"
 
 
 def _truthy(value):
+    """
+    Purpose:    Reads a launch argument as a boolean.
+    Input:      value str.
+    Output:     bool, true for 1, true, yes or on.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
-# Load and activate one controller through controller_manager.
 def _spawner(controller):
+    """
+    Purpose:    Loads and activates one controller through controller_manager.
+    Input:      controller str, controller name.
+    Output:     launch_ros Node action.
+    Complexity: O(1).
+    Hazards:    The spawner gives up after its controller-manager timeout.
+    """
     return Node(
         package="controller_manager",
         executable="spawner",
@@ -51,14 +66,29 @@ def _spawner(controller):
 
 
 def _sim(context):
+    """
+    Purpose:    Builds the simulation actions with this run's friction profile, controllers and
+                payload mass.
+    Input:      context launch LaunchContext.
+    Output:     list of launch actions.
+    Complexity: O(URDF size) to expand the xacro.
+    Hazards:    A leftover Gazebo is stopped first, because it would capture this run's controllers
+                (B20).
+    """
+
     def arg(name):
+        """
+        Purpose:    Reads one launch argument as a string.
+        Input:      name str.
+        Output:     str.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return LaunchConfiguration(name).perform(context)
 
-    # A leftover server would capture this run's controllers (B20).
     leftover = stop_gazebo()
     sim_share = get_package_share_directory("iiwa_sim")
     controllers = arg("controllers_file") or os.path.join(sim_share, "config", "controllers.yaml")
-    # Expand the robot at launch time with this run's friction profile and controllers.
     description = xacro.process_file(
         os.path.join(sim_share, "urdf", "iiwa_sim.urdf.xacro"),
         mappings={"friction_profile": arg("friction_profile"), "controllers_file": controllers},
@@ -93,7 +123,6 @@ def _sim(context):
         ],
         output="log",
     )
-    # Service bridge for set_pose, used to re-seat the part at a station.
     services = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
@@ -123,12 +152,10 @@ def _sim(context):
         bridge,
         services,
         spawn_robot,
-        # Strict chain: each step starts when the previous one has finished.
         RegisterEventHandler(OnProcessExit(target_action=spawn_robot, on_exit=[broadcaster])),
         RegisterEventHandler(OnProcessExit(target_action=broadcaster, on_exit=[controller])),
     ]
     mass = float(arg("payload_mass"))
-    # Spawn the part after the controller is active (see the header).
     if mass > 0.0:
         x, y, z = PAYLOAD_POSE
         payload = Node(
@@ -154,6 +181,13 @@ def _sim(context):
 
 
 def generate_launch_description():
+    """
+    Purpose:    Declares the simulation's launch arguments.
+    Input:      None.
+    Output:     LaunchDescription.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return LaunchDescription(
         [
             DeclareLaunchArgument(

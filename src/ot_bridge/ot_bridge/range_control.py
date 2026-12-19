@@ -1,3 +1,11 @@
+"""
+range_control.py
+What:  The range orchestrator: packet capture and rosbag recording around a run, optionally
+       wrapping the run command.
+Core:  none
+Shell: start_pcap, start_rosbag, stop, run, main
+"""
+
 import argparse
 import os
 import signal
@@ -10,6 +18,13 @@ PARAMS = load("ot_bridge", "range_control")
 
 
 def start_pcap(interface, out_path, snaplen=PARAMS.snaplen_bytes):
+    """
+    Purpose:    Starts tcpdump on the Modbus port.
+    Input:      interface str; out_path str; snaplen int bytes.
+    Output:     Popen or None when tcpdump is missing.
+    Complexity: One process.
+    Hazards:    Needs NET_RAW; prints a note and returns None without tcpdump.
+    """
     try:
         return subprocess.Popen(
             ["tcpdump", "-i", interface, "-s", str(snaplen), "-w", out_path, "tcp port 502"],
@@ -23,6 +38,13 @@ def start_pcap(interface, out_path, snaplen=PARAMS.snaplen_bytes):
 
 
 def start_rosbag(topics, out_dir):
+    """
+    Purpose:    Starts a rosbag recording of the given topics.
+    Input:      topics iterable of str; out_dir str.
+    Output:     Popen or None when ros2 is missing.
+    Complexity: One process.
+    Hazards:    None.
+    """
     try:
         return subprocess.Popen(
             ["ros2", "bag", "record", "-o", out_dir, *topics],
@@ -36,6 +58,13 @@ def start_rosbag(topics, out_dir):
 
 
 def stop(process):
+    """
+    Purpose:    Stops a recorder with SIGINT, then SIGKILL after a timeout.
+    Input:      process Popen or None.
+    Output:     None.
+    Complexity: Up to the stop timeout.
+    Hazards:    None.
+    """
     if process is None or process.poll() is not None:
         return
     os.killpg(process.pid, signal.SIGINT)
@@ -58,6 +87,13 @@ TOPICS = (
 
 
 def run(args):
+    """
+    Purpose:    Records around a wrapped command, or until Ctrl-C.
+    Input:      args Namespace.
+    Output:     int exit code 0.
+    Complexity: Runs until the command ends or Ctrl-C.
+    Hazards:    The wrapped command is terminated if still running at exit.
+    """
     os.makedirs(args.out, exist_ok=True)
     pcap = start_pcap(args.interface, os.path.join(args.out, "cell.pcap")) if args.pcap else None
     bag = start_rosbag(TOPICS, os.path.join(args.out, "bag")) if args.rosbag else None
@@ -81,6 +117,13 @@ def run(args):
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point for the range command.
+    Input:      argv list or None.
+    Output:     int exit code.
+    Complexity: As run.
+    Hazards:    None.
+    """
     parser = argparse.ArgumentParser(
         description="Range orchestrator: packet capture and rosbag recording around a run."
     )

@@ -1,3 +1,11 @@
+"""
+spoof_node.py
+What:  The /joint_states spoofer: publishes falsified joint states, following the trusted reference
+       when it can hear it and a fixed blind pose when it cannot.
+Core:  none (logic in rogue.py)
+Shell: JointStateSpoofer, main
+"""
+
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
@@ -14,8 +22,18 @@ ROS = load("common", "ros")
 
 
 class JointStateSpoofer(Node):
+    """ROS node that writes spoofed JointState messages at a fixed rate."""
 
     def __init__(self):
+        """
+        Purpose:    Reads the scenario and topics from ROS parameters, then creates the publisher,
+                    the trusted-reference subscription and the timer.
+        Input:      None; ROS parameters scenario_file, listen_topic, output_topic, rate (Hz),
+                    blind, home (rad), report_file.
+        Output:     None.
+        Complexity: O(attacks) to load the scenario.
+        Hazards:    A missing or invalid scenario file raises during start-up.
+        """
         super().__init__("joint_states_spoof")
         self.declare_parameter("scenario_file", "")
         self.declare_parameter("listen_topic", "/plc/reference")
@@ -55,12 +73,26 @@ class JointStateSpoofer(Node):
         )
 
     def _on_trusted(self, msg):
+        """
+        Purpose:    Keeps the latest trusted reference and its start time.
+        Input:      msg JointReference.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         if self._t0 is None:
             self._t0 = stamp_of(msg)
         self._last = msg
         self.report.count("received_trusted")
 
     def _tick(self):
+        """
+        Purpose:    Publishes one spoofed JointState (following or blind) and updates the report.
+        Input:      None (timer callback).
+        Output:     None.
+        Complexity: O(dof + attacks).
+        Hazards:    Publishes nothing when not blind and no trusted reference was heard yet.
+        """
         q = None
         msg = JointState()
         if self._last is not None:
@@ -81,6 +113,13 @@ class JointStateSpoofer(Node):
 
 
 def main(args=None):
+    """
+    Purpose:    Entry point: runs the spoofer until SIGINT or SIGTERM and writes the final report.
+    Input:      args list or None, ROS arguments.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    The final report is written even when spinning fails.
+    """
     init(args=args)
     stop = StopFlag()
     node = JointStateSpoofer()

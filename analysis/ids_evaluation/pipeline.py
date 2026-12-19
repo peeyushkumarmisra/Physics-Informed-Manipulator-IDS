@@ -1,13 +1,16 @@
-# =============================================================================
-#  pipeline.py - the evaluation steps put together
-# -----------------------------------------------------------------------------
-#  Loads runs (cached exports), extracts the live IDS series, scores them, and builds
-#  the baseline series: residual baselines on the recorded v2 disturbance, the
-#  momentum observer, and three ids_replay variants (v2 settings, the thesis
-#  settings, and v2 with commanded-torque input).
-#  Training uses the first warm-up + duration + 1 s of a nominal run; that part of
-#  the run is not scored, so baselines are judged on data they have not seen.
-# =============================================================================
+"""
+pipeline.py
+What:  The evaluation steps put together: loads runs (cached exports), extracts the live IDS
+       series, scores them, and builds the baseline series: residual baselines on the recorded v2
+       disturbance, the momentum observer, and three ids_replay variants (v2 settings, thesis
+       settings, and v2 with commanded-torque input). Training uses the first warm-up + duration +
+       1 s of a nominal run; that part is not scored, so baselines are judged on data they have not
+       seen.
+Core:  Series, run_name, start_of, live_series, held_out, evaluate, crop, training_end,
+       armed_disturbance, residual_baselines, momentum_residual, momentum_baseline,
+       replay_fidelity, saturated, keep_runs, scenario_of
+Shell: is_run_dir, expand, load_run, legacy_scenarios, load_legacy, replay_baselines
+"""
 
 from dataclasses import dataclass
 import glob
@@ -25,7 +28,6 @@ NUMERICS = load("common", "numerics")
 
 WARMUP = PARAMS.warmup_s
 DEFAULT_CALIBRATION_DIR = "/ws/data/calibration"
-# Replay variants: parameter file and --set overrides.
 REPLAYS = {
     "v2_replay": ("ids.yaml", ()),
     "thesis_replay": ("ids_thesis.yaml", ()),
@@ -43,8 +45,11 @@ SOURCES = {
 }
 
 
+# TYPED
 @dataclass
 class Series:
+    """One detector's output on one run: name, time, status, fast and slow limit."""
+
     name: str
     t: np.ndarray
     status: np.ndarray
@@ -53,20 +58,48 @@ class Series:
 
 
 def run_name(export):
+    """
+    Purpose:    The run name of an export.
+    Input:      export dict.
+    Output:     str.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return str(export["run"])
 
 
 def start_of(export):
+    """
+    Purpose:    The start time of an export (the first reference).
+    Input:      export dict.
+    Output:     float s.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return float(export["start"])
 
 
 def is_run_dir(path):
+    """
+    Purpose:    Tells whether a folder is a recorded run (a bag and summary.yaml).
+    Input:      path str.
+    Output:     bool.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return os.path.isdir(os.path.join(path, "bag")) and os.path.isfile(
         os.path.join(path, "summary.yaml")
     )
 
 
 def expand(paths):
+    """
+    Purpose:    Expands campaign folders into their run folders; other paths are kept.
+    Input:      paths iterable of str.
+    Output:     list of str.
+    Complexity: O(entries).
+    Hazards:    None.
+    """
     out = []
     for p in paths:
         if os.path.isdir(p) and not is_run_dir(p):
@@ -76,8 +109,14 @@ def expand(paths):
     return out
 
 
-# Re-export only when the bag is newer than the cached export.
 def load_run(path, calibration_dir=DEFAULT_CALIBRATION_DIR, force=False):
+    """
+    Purpose:    Loads a run, re-exporting only when the bag is newer than the cached export.npz.
+    Input:      path str (run folder or .npz); calibration_dir str; force bool.
+    Output:     export dict.
+    Complexity: O(messages) when exporting, else O(size).
+    Hazards:    Writes export.npz into the run folder.
+    """
     if path.endswith(".npz"):
         return bag.load_export(path)
     cache = os.path.join(path, "export.npz")
@@ -93,8 +132,14 @@ def load_run(path, calibration_dir=DEFAULT_CALIBRATION_DIR, force=False):
     return bag.normalise(export)
 
 
-# Scenario of a v1.2 run from its name and the campaign file.
 def legacy_scenarios(runs, campaign_path):
+    """
+    Purpose:    Finds the scenario of each v1.2 run from its name and the campaign file.
+    Input:      runs iterable of str; campaign_path str or None.
+    Output:     dict run -> scenario.
+    Complexity: O(runs).
+    Hazards:    Returns empty when the campaign or ids_bringup is not available.
+    """
     if not campaign_path or not os.path.isfile(campaign_path):
         return {}
     try:
@@ -111,6 +156,13 @@ def legacy_scenarios(runs, campaign_path):
 
 
 def load_legacy(path, campaign_path=None, scenarios=None):
+    """
+    Purpose:    Loads every run of a v1.2 multi-run export.
+    Input:      path str; campaign_path str or None; scenarios dict or None.
+    Output:     list of export dict, sorted by run.
+    Complexity: O(size).
+    Hazards:    None.
+    """
     with np.load(path, allow_pickle=False) as data:
         runs = sorted({k.split("__", 1)[0] for k in data.files})
     if scenarios is None and campaign_path:
@@ -120,6 +172,13 @@ def load_legacy(path, campaign_path=None, scenarios=None):
 
 
 def live_series(export):
+    """
+    Purpose:    Extracts the live IDS series of an export, with times from the start.
+    Input:      export dict.
+    Output:     list of Series.
+    Complexity: O(n).
+    Hazards:    A missing limit falls back to the largest limit in the status.
+    """
     limits = np.asarray(export["limits"], dtype=float)
     out = []
     for i, name in enumerate(layout.INSTANCES):
@@ -136,8 +195,14 @@ def live_series(export):
     return out
 
 
-# Mark the training part as not armed, so it is not scored.
 def held_out(series, after):
+    """
+    Purpose:    Marks the training part as not armed, so it is not scored.
+    Input:      series Series; after float s or None (keep all).
+    Output:     Series.
+    Complexity: O(n).
+    Hazards:    None.
+    """
     if after is None:
         return series
     status = series.status.copy()
@@ -146,6 +211,13 @@ def held_out(series, after):
 
 
 def evaluate(export, series, grace=PARAMS.grace_s, tail=PARAMS.tail_s, after=None):
+    """
+    Purpose:    Scores every series of a run against its attack truth.
+    Input:      export dict; series list of Series; grace, tail float s; after float s or None.
+    Output:     (events, list of InstanceResult).
+    Complexity: O(series * n).
+    Hazards:    None.
+    """
     events = metrics.events_from_truth(export["attack"], start_of(export))
     results = []
     for s in series:
@@ -157,6 +229,13 @@ def evaluate(export, series, grace=PARAMS.grace_s, tail=PARAMS.tail_s, after=Non
 
 
 def crop(export, end):
+    """
+    Purpose:    Keeps the references and measurements up to a time after the start.
+    Input:      export dict; end float s.
+    Output:     new export dict.
+    Complexity: O(n).
+    Hazards:    Other fields are not cropped.
+    """
     out = dict(export)
     stop = start_of(export) + end
     for key in ("reference", "measurement"):
@@ -165,17 +244,38 @@ def crop(export, end):
 
 
 def training_end(duration, warmup=PARAMS.training_warmup_s):
+    """
+    Purpose:    The end of the training part of a run.
+    Input:      duration float s; warmup float s.
+    Output:     float s.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return warmup + duration + 1.0
 
 
 def armed_disturbance(export):
+    """
+    Purpose:    The v2 disturbance in armed windows, with times from the start.
+    Input:      export dict.
+    Output:     (t, disturbance (n, dof)).
+    Complexity: O(n).
+    Hazards:    None.
+    """
     status = export["v2"]
     armed = status[:, layout.MODE] == layout.ARMED
     return export["v2_t"][armed] - start_of(export), status[armed][:, layout.DISTURBANCE]
 
 
-# Standardise with the training windows, then apply the static and EWMA statistics.
 def residual_baselines(train, tests, train_end, rules=baselines.DetectorRules()):
+    """
+    Purpose:    Builds the static and EWMA baselines: standardise with the training windows, set
+                the lowest quiet limit, then apply them to every test run.
+    Input:      train export; tests list of export; train_end float s; rules DetectorRules.
+    Output:     (dict run -> list of Series, dict name -> limit).
+    Complexity: O(tests * n).
+    Hazards:    ValueError when the training run has too few armed windows.
+    """
     t, d = armed_disturbance(train)
     keep = (t >= t[0] + WARMUP) & (t <= train_end) if len(t) else np.zeros(0, dtype=bool)
     if keep.sum() < PARAMS.min_training_windows:
@@ -200,12 +300,28 @@ def residual_baselines(train, tests, train_end, rules=baselines.DetectorRules())
 
 
 def momentum_residual(observer, export):
+    """
+    Purpose:    The momentum observer residual of a run, with times from the start.
+    Input:      observer MomentumObserver; export dict.
+    Output:     (t, residual (n, dof)).
+    Complexity: O(n * dynamics).
+    Hazards:    None.
+    """
     t, q, v, tau = baselines.measurement_arrays(export["measurement"])
     mass = baselines.context_mass(export["reference"], t)
     return t - start_of(export), observer.residual(t, q, v, tau, mass)
 
 
 def momentum_baseline(urdf, train, tests, train_end, rules=baselines.DetectorRules()):
+    """
+    Purpose:    Builds the momentum-observer baseline on the training part and applies it to every
+                test run.
+    Input:      urdf str; train export; tests list of export; train_end float s; rules
+                DetectorRules.
+    Output:     (dict run -> Series, limit float).
+    Complexity: O(tests * n * dynamics).
+    Hazards:    ValueError when the training run has too few samples.
+    """
     observer = baselines.MomentumObserver(urdf)
     t, r = momentum_residual(observer, train)
     keep = (t >= PARAMS.training_warmup_s) & (t <= train_end)
@@ -224,10 +340,18 @@ def momentum_baseline(urdf, train, tests, train_end, rules=baselines.DetectorRul
     return out, limit
 
 
-# Calibrate each variant on the training part, then arm it on every test run.
 def replay_baselines(
     urdf, train, tests, workdir, duration=PARAMS.replay_duration_s, variants=REPLAYS, binary=None
 ):
+    """
+    Purpose:    Calibrates each ids_replay variant on the training part, then arms it on every test
+                run.
+    Input:      urdf str; train export; tests list of export; workdir str; duration float s;
+                variants dict name -> (params file, overrides); binary str or None.
+    Output:     (dict run -> list of Series, dict name -> (limit, slow_limit)).
+    Complexity: O(variants * tests) replay runs.
+    Hazards:    Writes calibration files into workdir.
+    """
     os.makedirs(workdir, exist_ok=True)
     cropped = crop(train, training_end(duration))
     out = {run_name(e): [] for e in tests}
@@ -256,9 +380,17 @@ def replay_baselines(
     return out, calibrations
 
 
-# How closely the replayed disturbance matches the live one, window by window: a check of the
-# replay itself.
 def replay_fidelity(live, replayed, tolerance=PARAMS.replay_tolerance, agree=PARAMS.replay_agree):
+    """
+    Purpose:    Checks the replay itself: how closely the replayed disturbance matches the live
+                one, window by window.
+    Input:      live Series; replayed Series; tolerance float s for matching windows; agree float
+                for close windows.
+    Output:     dict of matched counts, agreement, relative RMS and correlation per joint, or None
+                when nothing matches.
+    Complexity: O(n log n).
+    Hazards:    None.
+    """
     a = live.status[:, layout.MODE] == layout.ARMED
     b = replayed.status[:, layout.MODE] == layout.ARMED
     ta, tb = live.t[a], replayed.t[b]
@@ -289,8 +421,15 @@ def replay_fidelity(live, replayed, tolerance=PARAMS.replay_tolerance, agree=PAR
     }
 
 
-# Runs with torque at an effort limit are not nominal and are excluded unless asked for.
 def saturated(export):
+    """
+    Purpose:    Tells whether a run hit a torque limit; such runs are not nominal and are left out
+                unless asked for.
+    Input:      export dict.
+    Output:     bool.
+    Complexity: O(warnings).
+    Hazards:    An unreadable summary counts as not saturated.
+    """
     try:
         summary = json.loads(str(export["summary"]))
     except ValueError:
@@ -299,6 +438,13 @@ def saturated(export):
 
 
 def keep_runs(exports, include_saturated=False):
+    """
+    Purpose:    Drops saturated runs unless asked to keep them.
+    Input:      exports list of export; include_saturated bool.
+    Output:     (kept exports, dropped run names).
+    Complexity: O(exports).
+    Hazards:    None.
+    """
     drop = [not include_saturated and saturated(e) for e in exports]
     return (
         [e for e, d in zip(exports, drop) if not d],
@@ -307,6 +453,13 @@ def keep_runs(exports, include_saturated=False):
 
 
 def scenario_of(export):
+    """
+    Purpose:    The scenario stored in an export.
+    Input:      export dict.
+    Output:     dict, empty when unreadable.
+    Complexity: O(size).
+    Hazards:    None.
+    """
     try:
         return json.loads(str(export["scenario"]))
     except ValueError:

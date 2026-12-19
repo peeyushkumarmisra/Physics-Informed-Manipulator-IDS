@@ -1,3 +1,10 @@
+"""
+test_scenario.py
+What:  Tests for ids_experiments/scenario.py.
+Core:  none
+Shell: pytest test functions, fixtures and fakes
+"""
+
 import copy
 
 import pytest
@@ -25,6 +32,7 @@ VALID = {
 
 
 def with_change(path, value):
+    """Purpose: Copies the valid scenario with one value changed."""
     data = copy.deepcopy(VALID)
     target = data
     for key in path[:-1]:
@@ -34,22 +42,36 @@ def with_change(path, value):
 
 
 def test_valid_scenario_is_parsed_sorted_and_zero_based():
+    """Purpose: Checks valid scenario is parsed sorted and zero based."""
     s = parse_scenario(VALID)
+    # NEGATIVE SPACE
     assert s.name == "step_a4"
+    # NEGATIVE SPACE
     assert s.seed == 3
+    # NEGATIVE SPACE
     assert s.friction_profile == "wear"
+    # NEGATIVE SPACE
     assert [a.event_id for a in s.attacks] == [1, 2]
+    # NEGATIVE SPACE
     assert s.attacks[0].joints == (3,)
+    # NEGATIVE SPACE
     assert s.attacks[1].kind == "ramp"
+    # NEGATIVE SPACE
     assert s.planner == {"cycles": 0, "payload_mass": 5.0}
+    # NEGATIVE SPACE
     assert s.cover_torque is False
 
 
 def test_defaults_fill_optional_fields():
+    """Purpose: Checks defaults fill optional fields."""
     s = parse_scenario({"name": "nominal", "duration": 60})
+    # NEGATIVE SPACE
     assert s.seed == 1
+    # NEGATIVE SPACE
     assert s.friction_profile == "wear"
+    # NEGATIVE SPACE
     assert s.attacks == ()
+    # NEGATIVE SPACE
     assert s.planner["payload_mass"] == 5.0
 
 
@@ -81,22 +103,27 @@ def test_defaults_fill_optional_fields():
     ],
 )
 def test_invalid_scenarios_are_rejected(path, value):
+    """Purpose: Checks invalid scenarios are rejected."""
     with pytest.raises(ValueError):
         parse_scenario(with_change(path, value))
 
 
 def test_load_from_file(tmp_path):
+    """Purpose: Checks load from file."""
     p = tmp_path / "s.yaml"
     p.write_text(
         "name: n\nduration: 30\nattacks:\n  - {kind: step, joint: 2, magnitude: 0.01, "
         "start: 10, duration: 5}\n"
     )
     s = load_scenario(str(p))
+    # NEGATIVE SPACE
     assert s.attacks[0].event_id == 1
+    # NEGATIVE SPACE
     assert s.attacks[0].joints == (1,)
 
 
 def test_every_attack_kind_and_the_cover_flag_are_accepted():
+    """Purpose: Checks every attack kind and the cover flag are accepted."""
     data = {
         "name": "kinds",
         "seed": 4,
@@ -129,7 +156,9 @@ def test_every_attack_kind_and_the_cover_flag_are_accepted():
         ],
     }
     s = parse_scenario(data)
+    # NEGATIVE SPACE
     assert s.cover_torque is True
+    # NEGATIVE SPACE
     assert [a.kind for a in s.attacks] == [
         "step",
         "ramp",
@@ -142,22 +171,33 @@ def test_every_attack_kind_and_the_cover_flag_are_accepted():
         "coordinated",
         "drift_mimic",
     ]
+    # NEGATIVE SPACE
     assert [a.event_id for a in s.attacks] == list(range(1, 11))
+    # NEGATIVE SPACE
     assert s.attacks[8].joints == (1, 3)
+    # NEGATIVE SPACE
     assert s.attacks[8].magnitude == 0.005
+    # NEGATIVE SPACE
     assert s.attacks[7].seed == 4
+    # NEGATIVE SPACE
     assert s.attacks[5].lag == 4.0
 
 
 def test_attacker_defaults_follow_the_attacks():
+    """Purpose: Checks attacker defaults follow the attacks."""
     s = parse_scenario(VALID)
+    # NEGATIVE SPACE
     assert (s.attacker_role, s.credentials, s.halt_on_alarm) == ("mitm", "stolen", False)
     quiet = parse_scenario(with_change(("attacks",), []))
+    # NEGATIVE SPACE
     assert quiet.attacker_role == "none"
     rogue = parse_scenario(with_change(("attacker",), {"role": "rogue"}))
+    # NEGATIVE SPACE
     assert (rogue.attacker_role, rogue.credentials) == ("rogue", "none")
     spoof = parse_scenario(with_change(("attacker",), {"role": "spoof", "credentials": "forged"}))
+    # NEGATIVE SPACE
     assert (spoof.attacker_role, spoof.credentials) == ("spoof", "forged")
+    # NEGATIVE SPACE
     assert parse_scenario(with_change(("halt_on_alarm",), True)).halt_on_alarm
 
 
@@ -173,11 +213,13 @@ def test_attacker_defaults_follow_the_attacks():
     ],
 )
 def test_invalid_attacker_settings(change, message):
+    """Purpose: Checks invalid attacker settings."""
     with pytest.raises(ValueError, match=message):
         parse_scenario(with_change(*change))
 
 
 def test_roles_need_attacks_and_the_cover_needs_the_mitm():
+    """Purpose: Checks roles need attacks and the cover needs the mitm."""
     data = with_change(("attacks",), [])
     data["attacker"] = {"role": "rogue"}
     with pytest.raises(ValueError, match="needs at least one attack"):

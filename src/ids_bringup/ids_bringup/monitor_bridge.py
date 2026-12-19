@@ -1,3 +1,11 @@
+"""
+monitor_bridge.py
+What:  The monitor bridge: forwards chosen topics between the cell DDS domain and the monitor
+       domain without deserialising them, so the IDS network never joins the cell network.
+Core:  Route, parse_routes, Counter
+Shell: load_routes, default_config, _qos, build, main
+"""
+
 from dataclasses import dataclass
 import os
 import sys
@@ -13,8 +21,11 @@ SIDES = ("monitor", "cell")
 ROUTE_KEYS = {"topic", "type", "to", "depth", "latched"}
 
 
+# TYPED
 @dataclass(frozen=True)
 class Route:
+    """One forwarded topic and its direction."""
+
     topic: str
     type: str
     to: str
@@ -23,10 +34,26 @@ class Route:
 
     @property
     def source(self):
+        """
+        Purpose:    Gives the side the topic is read from.
+        Input:      None.
+        Output:     str, cell or monitor.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return "cell" if self.to == "monitor" else "monitor"
 
 
 def parse_routes(data):
+    """
+    Purpose:    Validates the bridge configuration.
+    Input:      data dict from YAML.
+    Output:     (monitor_domain int, tuple of Route).
+    Complexity: O(routes).
+    Hazards:    ValueError on unknown keys, a domain outside 0..232, bad topic or type names,
+                repeated topics or no routes.
+    """
+    # CONTRACT
     if not isinstance(data, dict):
         raise ValueError("bridge config must be a mapping")
     unknown = set(data) - {"monitor_domain", "routes"}
@@ -70,11 +97,25 @@ def parse_routes(data):
 
 
 def load_routes(path):
+    """
+    Purpose:    Reads and validates a bridge configuration file.
+    Input:      path str.
+    Output:     (monitor_domain int, tuple of Route).
+    Complexity: O(file size).
+    Hazards:    OSError, yaml.YAMLError or ValueError.
+    """
     with open(path) as f:
         return parse_routes(yaml.safe_load(f))
 
 
 def default_config():
+    """
+    Purpose:    Finds the installed bridge configuration.
+    Input:      None.
+    Output:     str path.
+    Complexity: O(1).
+    Hazards:    PackageNotFoundError when ids_bringup is not installed.
+    """
     from ament_index_python.packages import get_package_share_directory
 
     return os.path.join(
@@ -83,18 +124,47 @@ def default_config():
 
 
 class Counter:
+    """Counts forwarded messages per topic for the progress log."""
 
     def __init__(self, routes):
+        """
+        Purpose:    Starts one counter per route.
+        Input:      routes iterable of Route.
+        Output:     None.
+        Complexity: O(routes).
+        Hazards:    None.
+        """
         self.counts = {r.topic: 0 for r in routes}
 
     def add(self, topic):
+        """
+        Purpose:    Counts one forwarded message.
+        Input:      topic str.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    KeyError for a topic that is not routed.
+        """
         self.counts[topic] += 1
 
     def line(self):
+        """
+        Purpose:    Formats all counters on one line.
+        Input:      None.
+        Output:     str.
+        Complexity: O(routes).
+        Hazards:    None.
+        """
         return ", ".join(f"{t} {n}" for t, n in self.counts.items())
 
 
 def _qos(route):
+    """
+    Purpose:    Builds the QoS for a route: reliable, and transient-local when latched.
+    Input:      route Route.
+    Output:     rclpy QoSProfile.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
     return QoSProfile(
@@ -107,6 +177,13 @@ def _qos(route):
 
 
 def build(nodes, routes, counter):
+    """
+    Purpose:    Creates one raw subscription and one publisher per route across the two nodes.
+    Input:      nodes dict side -> rclpy Node; routes tuple of Route; counter Counter.
+    Output:     list of the created entities (kept alive by the caller).
+    Complexity: O(routes).
+    Hazards:    ValueError from rosidl when a message type is not installed.
+    """
     from rosidl_runtime_py.utilities import get_message
 
     keep = []
@@ -115,6 +192,13 @@ def build(nodes, routes, counter):
         publisher = nodes[route.to].create_publisher(kind, route.topic, _qos(route))
 
         def forward(data, publisher=publisher, topic=route.topic):
+            """
+            Purpose:    Republishes one raw message on the other domain and counts it.
+            Input:      data bytes, the serialised message; publisher, topic bound per route.
+            Output:     None.
+            Complexity: O(message size).
+            Hazards:    None.
+            """
             publisher.publish(data)
             counter.add(topic)
 
@@ -128,6 +212,14 @@ def build(nodes, routes, counter):
 
 
 def main(argv=None):
+    """
+    Purpose:    Entry point: starts one node per DDS domain, builds the routes and spins both until
+                stopped.
+    Input:      argv list or None.
+    Output:     int exit code 0.
+    Complexity: Runs until stopped.
+    Hazards:    The monitor_domain parameter, when >= 0, overrides the file.
+    """
     from rclpy.context import Context
     from rclpy.node import Node
 

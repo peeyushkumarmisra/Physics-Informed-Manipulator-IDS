@@ -1,3 +1,10 @@
+"""
+setup.py
+What:  Installs ids_experiments with colcon and registers its node executables.
+Core:  none
+Shell: setup call
+"""
+
 from setuptools import find_packages, setup
 
 package_name = "ids_experiments"

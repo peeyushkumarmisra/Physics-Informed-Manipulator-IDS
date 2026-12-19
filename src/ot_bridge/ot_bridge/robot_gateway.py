@@ -1,3 +1,12 @@
+"""
+robot_gateway.py
+What:  The robot's Modbus gateway: polls the PLC command block every scan, turns it into a smooth
+       reference for the controller, drives the gripper on command edges and reports status back to
+       the PLC.
+Core:  GatewayCore.tick
+Shell: RobotGateway, main
+"""
+
 import numpy as np
 from rclpy.node import Node
 from std_msgs.msg import Empty
@@ -20,14 +29,32 @@ HOME = list(ROBOT.home_rad)
 
 
 class GatewayCore:
+    """The gateway logic, free of ROS."""
 
     def __init__(self, start, payload_mass=PAYLOAD.mass_kg):
+        """
+        Purpose:    Starts at a joint position with the payload mass to report when the part is
+                    held.
+        Input:      start (7,) float rad; payload_mass float kg.
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    None.
+        """
         self._generator = TrajectoryGenerator(start)
         self._mass = payload_mass
         self._gripper = 0
         self._reference_seq = 0
 
     def tick(self, t, store):
+        """
+        Purpose:    One scan: read the command, step the trajectory, detect gripper edges, read the
+                    safe-stop coil and write status.
+        Input:      t float s; store register store.
+        Output:     dict with the reference, context, mass, seq, gripper_edge (attach, detach or
+                    None) and safe_stop.
+        Complexity: O(dof) plus three Modbus transfers.
+        Hazards:    IOError or OSError when the PLC cannot be reached.
+        """
         command = read_command(store)
         position, velocity, acceleration = self._generator.step(t, command)
         edge = None
@@ -50,8 +77,17 @@ class GatewayCore:
 
 
 class RobotGateway(Node):
+    """ROS node that publishes the gateway's reference and gripper commands."""
 
     def __init__(self):
+        """
+        Purpose:    Connects to the PLC and creates the publishers and the scan timer.
+        Input:      None; ROS parameters plc_host, plc_port, scan_period (s), payload_mass (kg),
+                    start (rad).
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    A failed connection is retried on each read.
+        """
         super().__init__("robot_gateway")
         self.declare_parameter("plc_host", "10.203.10.20")
         self.declare_parameter("plc_port", MODBUS.port)
@@ -77,6 +113,13 @@ class RobotGateway(Node):
         )
 
     def _scan(self):
+        """
+        Purpose:    One scan: run the core and publish its outputs.
+        Input:      None (timer callback).
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    On a read failure it publishes nothing and warns once, so the controller holds.
+        """
         now = self.get_clock().now()
         t = now.nanoseconds * UNITS.ns_to_s
         try:
@@ -103,6 +146,13 @@ class RobotGateway(Node):
 
 
 def main(args=None):
+    """
+    Purpose:    Entry point: runs the gateway until SIGINT or SIGTERM.
+    Input:      args list or None.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    None.
+    """
     init(args=args)
     stop = StopFlag()
     spin_until_shutdown(RobotGateway(), stop=stop)

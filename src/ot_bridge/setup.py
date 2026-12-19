@@ -1,3 +1,11 @@
+"""
+setup.py
+What:  Installs ot_bridge with colcon: the launch file, the Modbus map configuration and the
+       OT-network executables.
+Core:  none
+Shell: setup call
+"""
+
 from setuptools import find_packages, setup
 
 package_name = "ot_bridge"

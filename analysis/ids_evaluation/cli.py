@@ -1,3 +1,12 @@
+"""
+cli.py
+What:  The command-line tools of the offline analysis: export bags, score the live IDS, compare it
+       with baseline detectors, replay one run, and split v1.2 exports.
+Core:  _dropped_note
+Shell: _campaign_default, _urdf, _inputs, _load, _figures, cell_sections, export_main,
+       evaluate_main, compare_main, replay_main, legacy_main
+"""
+
 import argparse
 import math
 import os
@@ -12,6 +21,13 @@ PARAMS = load("ids_evaluation", "cli")
 
 
 def _campaign_default():
+    """
+    Purpose:    Finds the installed campaign.yaml of ids_bringup.
+    Input:      None.
+    Output:     str path or None.
+    Complexity: O(1).
+    Hazards:    Returns None outside a ROS 2 install.
+    """
     try:
         from ament_index_python.packages import get_package_share_directory
 
@@ -21,6 +37,13 @@ def _campaign_default():
 
 
 def _urdf(path):
+    """
+    Purpose:    Reads a URDF file, or builds the iiwa_sim URDF from its xacro.
+    Input:      path str or None.
+    Output:     str URDF.
+    Complexity: O(file size).
+    Hazards:    Needs xacro and the installed iiwa_sim without a path.
+    """
     if path:
         with open(path) as f:
             return f.read()
@@ -32,6 +55,14 @@ def _urdf(path):
 
 
 def _inputs(parser):
+    """
+    Purpose:    Adds the shared input arguments (runs, legacy export, calibration, limits,
+                saturation).
+    Input:      parser ArgumentParser.
+    Output:     None.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     parser.add_argument("paths", nargs="*", help="run folders, campaign folders or export.npz")
     parser.add_argument("--legacy", help="multi-run export from plot_runs (v1.2)")
     parser.add_argument("--campaign", default=None, help="campaign.yaml for legacy scenarios")
@@ -52,6 +83,14 @@ def _inputs(parser):
 
 
 def _load(args):
+    """
+    Purpose:    Loads the runs named by the arguments, fills in missing limits and drops saturated
+                runs.
+    Input:      args Namespace.
+    Output:     (exports, dropped run names).
+    Complexity: O(runs * size).
+    Hazards:    SystemExit when no runs remain.
+    """
     exports = [pipeline.load_run(p, args.calibration_dir) for p in pipeline.expand(args.paths)]
     if args.legacy:
         exports += pipeline.load_legacy(args.legacy, args.campaign or _campaign_default())
@@ -68,10 +107,25 @@ def _load(args):
 
 
 def _dropped_note(dropped):
+    """
+    Purpose:    A report note listing the runs left out for torque saturation.
+    Input:      dropped list of str.
+    Output:     list of str, empty when none.
+    Complexity: O(dropped).
+    Hazards:    None.
+    """
     return [f'excluded for torque saturation: {", ".join(dropped)}'] if dropped else []
 
 
 def _figures(out_dir, export, series, zoom=True):
+    """
+    Purpose:    Draws the figures of one run: statistics, the first attack window, and the friction
+                figure for runs without attacks.
+    Input:      out_dir str; export dict; series list of Series; zoom bool.
+    Output:     list of figure paths.
+    Complexity: O(series * n).
+    Hazards:    Overwrites existing figures.
+    """
     name = pipeline.run_name(export)
     start = pipeline.start_of(export)
     events = pipeline.metrics.events_from_truth(export["attack"], start)
@@ -120,6 +174,13 @@ def _figures(out_dir, export, series, zoom=True):
 
 
 def cell_sections(out_dir, exports):
+    """
+    Purpose:    Builds the security outcome and halt chain sections for runs that have them.
+    Input:      out_dir str; exports list of export.
+    Output:     list of (heading, body).
+    Complexity: O(exports).
+    Hazards:    Writes security.csv and halt.csv into out_dir.
+    """
     extra = []
     rows = [security.security_row(e) for e in exports if security.wanted(e)]
     if rows:
@@ -177,6 +238,13 @@ def cell_sections(out_dir, exports):
 
 
 def export_main(argv=None):
+    """
+    Purpose:    Command: export run bags to export.npz.
+    Input:      argv list of str or None.
+    Output:     int exit code.
+    Complexity: O(messages).
+    Hazards:    Overwrites cached exports with --force.
+    """
     p = argparse.ArgumentParser(description="Export run bags to export.npz")
     p.add_argument("paths", nargs="+")
     p.add_argument("--calibration-dir", default=pipeline.DEFAULT_CALIBRATION_DIR)
@@ -192,6 +260,13 @@ def export_main(argv=None):
 
 
 def evaluate_main(argv=None):
+    """
+    Purpose:    Command: score the live IDS instances on recorded runs and write the report.
+    Input:      argv list of str or None.
+    Output:     int exit code.
+    Complexity: O(runs * n).
+    Hazards:    None.
+    """
     p = argparse.ArgumentParser(description="Score the live IDS instances on recorded runs")
     _inputs(p)
     p.add_argument("--out", required=True)
@@ -226,6 +301,14 @@ def evaluate_main(argv=None):
 
 
 def compare_main(argv=None):
+    """
+    Purpose:    Command: compare the IDS with the baseline detectors on held-out data and write the
+                report.
+    Input:      argv list of str or None.
+    Output:     int exit code.
+    Complexity: O(runs * n) plus the replay runs.
+    Hazards:    Needs ids_replay unless --skip-replay, and Pinocchio unless --skip-momentum.
+    """
     p = argparse.ArgumentParser(description="Compare the IDS with baseline detectors")
     _inputs(p)
     p.add_argument("--train", required=True, help="nominal run used for training")
@@ -342,6 +425,13 @@ def compare_main(argv=None):
 
 
 def replay_main(argv=None):
+    """
+    Purpose:    Command: replay one run through ids_replay, calibrating or armed.
+    Input:      argv list of str or None.
+    Output:     int exit code.
+    Complexity: O(n) plus the replay run.
+    Hazards:    None.
+    """
     p = argparse.ArgumentParser(description="Replay one run through ids_replay")
     p.add_argument("run")
     p.add_argument("--out", required=True, help="output .npz with t and status")
@@ -373,6 +463,13 @@ def replay_main(argv=None):
 
 
 def legacy_main(argv=None):
+    """
+    Purpose:    Command: split a v1.2 multi-run export into export files.
+    Input:      argv list of str or None.
+    Output:     int exit code.
+    Complexity: O(size).
+    Hazards:    Overwrites existing files.
+    """
     p = argparse.ArgumentParser(description="Split a v1.2 multi-run export into export files")
     p.add_argument("export")
     p.add_argument("--out", required=True)

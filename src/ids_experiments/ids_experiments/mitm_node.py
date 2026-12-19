@@ -1,3 +1,12 @@
+"""
+mitm_node.py
+What:  The setpoint man-in-the-middle: forwards /plc/reference to /robot/reference, falsifying it
+       during scheduled attacks, publishes the ground truth and, when the scenario asks, hides the
+       torque evidence (TorqueCover).
+Core:  stamp_of
+Shell: SetpointMitm, main
+"""
+
 import numpy as np
 from rclpy.node import Node
 
@@ -15,12 +24,29 @@ UNITS = load("common", "units")
 
 
 def stamp_of(msg):
+    """
+    Purpose:    Turns a header stamp into seconds.
+    Input:      msg, any ROS message with header.stamp.
+    Output:     float s.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return msg.header.stamp.sec + msg.header.stamp.nanosec * UNITS.ns_to_s
 
 
 class SetpointMitm(Node):
+    """ROS node between the PLC and the robot that applies the attack schedule."""
 
     def __init__(self):
+        """
+        Purpose:    Reads the scenario, topics and controller gains from ROS parameters and creates
+                    the forwarding and, if needed, the measurement relay.
+        Input:      None; ROS parameters scenario_file, topics, kp, kd, reference_hold (s),
+                    report_file.
+        Output:     None.
+        Complexity: O(attacks).
+        Hazards:    A missing or invalid scenario file raises during start-up.
+        """
         super().__init__("mitm")
         self.declare_parameter("scenario_file", "")
         self.declare_parameter("input_topic", "/plc/reference")
@@ -87,6 +113,14 @@ class SetpointMitm(Node):
             self.get_logger().info("no attacks scheduled: forwarding transparently")
 
     def _forward(self, msg):
+        """
+        Purpose:    Forwards one trusted reference, falsified if an attack is active, and publishes
+                    its truth.
+        Input:      msg JointReference.
+        Output:     None.
+        Complexity: O(dof + history).
+        Hazards:    Sample times are measured from the first reference received.
+        """
         self.report.count("received_trusted")
         stamp = stamp_of(msg)
         if self._t0 is None:
@@ -134,6 +168,13 @@ class SetpointMitm(Node):
                 self.get_logger().info(f"transparent at t={t:.2f} s")
 
     def _relay(self, msg):
+        """
+        Purpose:    Rewrites the reported torque of one measurement and republishes it.
+        Input:      msg JointMeasurement.
+        Output:     None.
+        Complexity: O(dof).
+        Hazards:    Only created when the scenario sets cover_torque.
+        """
         msg.effort_applied = self._cover.falsify(
             msg.effort_applied, msg.reference_seq, stamp_of(msg)
         ).tolist()
@@ -142,6 +183,13 @@ class SetpointMitm(Node):
 
 
 def main(args=None):
+    """
+    Purpose:    Entry point: runs the MitM until SIGINT or SIGTERM and writes the final report.
+    Input:      args list or None.
+    Output:     None.
+    Complexity: Runs until stopped.
+    Hazards:    The final report is written even when spinning fails.
+    """
     init(args=args)
     stop = StopFlag()
     node = SetpointMitm()

@@ -1,3 +1,16 @@
+"""
+keystore.py
+What:  Builds the cell's SROS2 keystore from the policy: one cell authority (and a forged one for
+       the loot store), signed governance, and per enclave a key, a certificate and signed
+       permissions. Existing valid keys are reused so containers keep working after a policy
+       change.
+Core:  common_name, build_certificate, cert_pem, key_pem, fingerprint, validity, signed_by,
+       same_key, governance_xml, permissions_xml, enclave_dir, _xml, _dds_root, _domains,
+       _criteria, _rule
+Shell: utc_now, new_key, load_cert, load_key, sign_smime, Authority, _write, _save_authority,
+       _reuse_identity, _write_enclave, _remove_stale, build_keystore
+"""
+
 from dataclasses import dataclass
 import datetime
 import hashlib
@@ -32,18 +45,47 @@ TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
 
 def utc_now():
+    """
+    Purpose:    Gives the current UTC time to the second, used for certificate validity.
+    Input:      None.
+    Output:     aware datetime.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
 
 
 def common_name(cn):
+    """
+    Purpose:    Builds an X.509 name with one common name.
+    Input:      cn str.
+    Output:     x509.Name.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
 
 
 def new_key():
+    """
+    Purpose:    Generates a P-256 private key, the curve SROS2 uses.
+    Input:      None.
+    Output:     EllipticCurvePrivateKey.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return ec.generate_private_key(ec.SECP256R1())
 
 
 def build_certificate(subject, public_key, issuer_name, issuer_key, ca, days, now):
+    """
+    Purpose:    Issues a certificate, valid from one day ago for `days` days.
+    Input:      subject x509.Name; public_key; issuer_name x509.Name; issuer_key private key; ca
+                bool; days int; now datetime.
+    Output:     x509.Certificate.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     builder = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -58,30 +100,73 @@ def build_certificate(subject, public_key, issuer_name, issuer_key, ca, days, no
 
 
 def cert_pem(cert):
+    """
+    Purpose:    Encodes a certificate as PEM.
+    Input:      cert x509.Certificate.
+    Output:     bytes.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return cert.public_bytes(serialization.Encoding.PEM)
 
 
 def key_pem(key):
+    """
+    Purpose:    Encodes a private key as unencrypted PKCS#8 PEM, as SROS2 expects.
+    Input:      key private key.
+    Output:     bytes.
+    Complexity: O(1).
+    Hazards:    The key is not encrypted; file permissions protect it.
+    """
     return key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     )
 
 
 def load_cert(path):
+    """
+    Purpose:    Reads a PEM certificate.
+    Input:      path str.
+    Output:     x509.Certificate.
+    Complexity: O(size).
+    Hazards:    OSError or ValueError for missing or bad files.
+    """
     with open(path, "rb") as f:
         return x509.load_pem_x509_certificate(f.read())
 
 
 def load_key(path):
+    """
+    Purpose:    Reads an unencrypted PEM private key.
+    Input:      path str.
+    Output:     private key.
+    Complexity: O(size).
+    Hazards:    OSError, ValueError or TypeError for missing, bad or encrypted files.
+    """
     with open(path, "rb") as f:
         return serialization.load_pem_private_key(f.read(), None)
 
 
 def fingerprint(cert):
+    """
+    Purpose:    Gives the SHA-256 fingerprint of a certificate.
+    Input:      cert x509.Certificate.
+    Output:     str, hex digest.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest()
 
 
 def validity(cert):
+    """
+    Purpose:    Gives a certificate's validity window as naive UTC times on every cryptography
+                version.
+    Input:      cert x509.Certificate.
+    Output:     (start, end) naive datetime.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     if hasattr(cert, "not_valid_before_utc"):
         return (
             cert.not_valid_before_utc.replace(tzinfo=None),
@@ -91,6 +176,13 @@ def validity(cert):
 
 
 def signed_by(cert, issuer_cert):
+    """
+    Purpose:    Tells whether a certificate was signed by an issuer certificate.
+    Input:      cert, issuer_cert x509.Certificate.
+    Output:     bool.
+    Complexity: O(1).
+    Hazards:    Returns False instead of raising on bad signatures or key types.
+    """
     try:
         issuer_cert.public_key().verify(
             cert.signature, cert.tbs_certificate_bytes, ec.ECDSA(cert.signature_hash_algorithm)
@@ -101,10 +193,24 @@ def signed_by(cert, issuer_cert):
 
 
 def same_key(cert, key):
+    """
+    Purpose:    Tells whether a private key belongs to a certificate.
+    Input:      cert x509.Certificate; key private key.
+    Output:     bool.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     return cert.public_key().public_numbers() == key.public_key().public_numbers()
 
 
 def sign_smime(cert, key, data):
+    """
+    Purpose:    Signs data as detached S/MIME, the format of governance.p7s and permissions.p7s.
+    Input:      cert x509.Certificate; key private key; data bytes.
+    Output:     bytes.
+    Complexity: O(size).
+    Hazards:    None.
+    """
     options = [pkcs7.PKCS7Options.Text, pkcs7.PKCS7Options.DetachedSignature]
     return (
         pkcs7.PKCS7SignatureBuilder()
@@ -114,17 +220,34 @@ def sign_smime(cert, key, data):
     )
 
 
+# TYPED
 @dataclass
 class Authority:
+    """A certificate authority: its certificate and key."""
+
     cert: object
     key: object
 
     @property
     def name(self):
+        """
+        Purpose:    Gives the authority's subject name.
+        Input:      None.
+        Output:     x509.Name.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         return self.cert.subject
 
     @classmethod
     def create(cls, cn, days, now):
+        """
+        Purpose:    Creates a new self-signed authority.
+        Input:      cn str; days int; now datetime.
+        Output:     Authority.
+        Complexity: O(1).
+        Hazards:    None.
+        """
         key = new_key()
         return cls(
             build_certificate(
@@ -135,6 +258,15 @@ class Authority:
 
     @classmethod
     def load_or_create(cls, cert_path, key_path, cn, days, now):
+        """
+        Purpose:    Reuses an authority on disk if it is consistent and has the right name,
+                    otherwise creates one.
+        Input:      cert_path, key_path str; cn str; days int; now datetime.
+        Output:     (Authority, created bool).
+        Complexity: O(1).
+        Hazards:    A changed name creates a new authority, which invalidates every enclave signed
+                    by the old one.
+        """
         if os.path.isfile(cert_path) and os.path.isfile(key_path):
             authority = cls(load_cert(cert_path), load_key(key_path))
             if same_key(authority.cert, authority.key) and authority.name == common_name(cn):
@@ -142,6 +274,13 @@ class Authority:
         return cls.create(cn, days, now), True
 
     def issue(self, cn, days, now):
+        """
+        Purpose:    Issues a new key and certificate for an enclave.
+        Input:      cn str, the enclave path; days int; now datetime.
+        Output:     (x509.Certificate, private key).
+        Complexity: O(1).
+        Hazards:    None.
+        """
         key = new_key()
         return (
             build_certificate(
@@ -151,10 +290,24 @@ class Authority:
         )
 
     def sign(self, data):
+        """
+        Purpose:    Signs a document with this authority.
+        Input:      data bytes.
+        Output:     bytes, S/MIME.
+        Complexity: O(size).
+        Hazards:    None.
+        """
         return sign_smime(self.cert, self.key, data)
 
 
 def _xml(root):
+    """
+    Purpose:    Serialises an XML tree with the declaration and indentation.
+    Input:      root Element.
+    Output:     bytes, UTF-8.
+    Complexity: O(size).
+    Hazards:    None.
+    """
     ET.indent(root, space="  ")
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
@@ -162,17 +315,39 @@ def _xml(root):
 
 
 def _dds_root(schema):
+    """
+    Purpose:    Creates the <dds> root element with its schema location.
+    Input:      schema str URL.
+    Output:     Element.
+    Complexity: O(1).
+    Hazards:    None.
+    """
     ET.register_namespace("xsi", XSI)
     return ET.Element("dds", {f"{{{XSI}}}noNamespaceSchemaLocation": schema})
 
 
 def _domains(parent, ids):
+    """
+    Purpose:    Adds a <domains> list of ids.
+    Input:      parent Element; ids iterable of int.
+    Output:     None.
+    Complexity: O(n log n).
+    Hazards:    None.
+    """
     domains = ET.SubElement(parent, "domains")
     for domain_id in sorted(set(ids)):
         ET.SubElement(domains, "id").text = str(domain_id)
 
 
 def governance_xml(domain_ids):
+    """
+    Purpose:    Builds the governance document: no unauthenticated participants, join access
+                control, and encryption of discovery, liveliness and data on every topic.
+    Input:      domain_ids iterable of int.
+    Output:     bytes.
+    Complexity: O(domains).
+    Hazards:    None.
+    """
     root = _dds_root(GOVERNANCE_XSD)
     rule = ET.SubElement(ET.SubElement(root, "domain_access_rules"), "domain_rule")
     _domains(rule, domain_ids)
@@ -199,6 +374,13 @@ def governance_xml(domain_ids):
 
 
 def _criteria(rule, action, patterns):
+    """
+    Purpose:    Adds one publish or subscribe topic list to a rule.
+    Input:      rule Element; action str; patterns iterable of str ROS names.
+    Output:     None.
+    Complexity: O(patterns).
+    Hazards:    Nothing is added for an empty list.
+    """
     if not patterns:
         return
     topics = ET.SubElement(ET.SubElement(rule, action), "topics")
@@ -207,6 +389,13 @@ def _criteria(rule, action, patterns):
 
 
 def _rule(grant_element, rule):
+    """
+    Purpose:    Adds one allow or deny rule to a grant.
+    Input:      grant_element Element; rule Rule.
+    Output:     None.
+    Complexity: O(patterns).
+    Hazards:    None.
+    """
     element = ET.SubElement(grant_element, rule.kind)
     _domains(element, rule.domains)
     _criteria(element, "publish", rule.publish)
@@ -214,6 +403,14 @@ def _rule(grant_element, rule):
 
 
 def permissions_xml(policy, enclave, not_before, not_after):
+    """
+    Purpose:    Builds the permissions document of one enclave, rules in Cyclone's first-match
+                order and default DENY.
+    Input:      policy Policy; enclave Enclave; not_before, not_after datetime.
+    Output:     bytes.
+    Complexity: O(rules).
+    Hazards:    None.
+    """
     root = _dds_root(PERMISSIONS_XSD)
     grant = ET.SubElement(ET.SubElement(root, "permissions"), "grant", {"name": enclave.path})
     ET.SubElement(grant, "subject_name").text = f"CN={enclave.path}"
@@ -227,6 +424,13 @@ def permissions_xml(policy, enclave, not_before, not_after):
 
 
 def _write(path, data, private=False):
+    """
+    Purpose:    Writes a file, creating its folder, with 0600 for private keys and 0644 otherwise.
+    Input:      path str; data bytes; private bool.
+    Output:     None.
+    Complexity: O(size).
+    Hazards:    chmod failures (e.g. on Windows mounts) are ignored.
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
         f.write(data)
@@ -237,6 +441,13 @@ def _write(path, data, private=False):
 
 
 def _save_authority(authority, directory, names):
+    """
+    Purpose:    Writes an authority's certificate and key under the names SROS2 tools expect.
+    Input:      authority Authority; directory str; names iterable of str.
+    Output:     None.
+    Complexity: O(names).
+    Hazards:    None.
+    """
     for name in names:
         _write(os.path.join(directory, "public", f"{name}.cert.pem"), cert_pem(authority.cert))
         _write(
@@ -247,10 +458,25 @@ def _save_authority(authority, directory, names):
 
 
 def enclave_dir(root, enclave_path):
+    """
+    Purpose:    Gives the folder of an enclave in a keystore.
+    Input:      root str; enclave_path str.
+    Output:     str.
+    Complexity: O(depth).
+    Hazards:    None.
+    """
     return os.path.join(root, "enclaves", *enclave_path.lstrip("/").split("/"))
 
 
 def _reuse_identity(directory, enclave_path, authority, now):
+    """
+    Purpose:    Reuses an enclave's key and certificate when they are valid, signed by this
+                authority and named for this enclave.
+    Input:      directory str; enclave_path str; authority Authority; now datetime.
+    Output:     (cert, key) or None.
+    Complexity: O(1).
+    Hazards:    Unreadable files are treated as absent.
+    """
     cert_path, key_path = (os.path.join(directory, n) for n in ("cert.pem", "key.pem"))
     if not (os.path.isfile(cert_path) and os.path.isfile(key_path)):
         return None
@@ -270,6 +496,14 @@ def _reuse_identity(directory, enclave_path, authority, now):
 
 
 def _write_enclave(policy, enclave, root, authority, governance_p7s, now):
+    """
+    Purpose:    Writes every file of one enclave and describes it for the manifest.
+    Input:      policy Policy; enclave Enclave; root str; authority Authority; governance_p7s
+                bytes; now datetime.
+    Output:     dict manifest entry.
+    Complexity: O(rules).
+    Hazards:    Deletes the enclave's other files first, so no stale permissions remain.
+    """
     directory = enclave_dir(root, enclave.path)
     identity = _reuse_identity(directory, enclave.path, authority, now)
     if os.path.isdir(directory):
@@ -297,6 +531,13 @@ def _write_enclave(policy, enclave, root, authority, governance_p7s, now):
 
 
 def _remove_stale(root, keep):
+    """
+    Purpose:    Deletes enclaves no longer in the policy.
+    Input:      root str; keep set of str enclave paths.
+    Output:     list of str, the removed paths.
+    Complexity: O(files).
+    Hazards:    Deletes folders recursively.
+    """
     base = os.path.join(root, "enclaves")
     removed = []
     if not os.path.isdir(base):
@@ -311,6 +552,15 @@ def _remove_stale(root, keep):
 
 
 def build_keystore(policy, out_dir, now=None, force=False):
+    """
+    Purpose:    Creates or updates the whole keystore and its loot store, and writes manifest.yaml.
+    Input:      policy Policy; out_dir str; now datetime or None; force bool, delete everything
+                first.
+    Output:     dict, the manifest.
+    Complexity: O(enclaves * rules).
+    Hazards:    force removes every file in out_dir, including authorities, so all containers need
+                the new keystore.
+    """
     now = now or utc_now()
     if force and os.path.isdir(out_dir):
         for name in os.listdir(out_dir):
