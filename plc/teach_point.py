@@ -2,7 +2,7 @@
 teach_point.py
 What:  Offline teach-point generator: solves IK once and writes the PLC teach and program tables
        (cell.st, Structured Text) and the soft-PLC teach YAML.
-Core:  counts, serialize_program, simulate, render_st
+Core:  counts, serialize_program, simulate, _qx, render_st
 Shell: build_from_urdf, main
 """
 
@@ -22,12 +22,28 @@ sys.path.insert(0, os.path.join(HERE, "..", "src", "testbed_params"))
 from ids_experiments.sequencer import Command, Dwell, Move, SetContext
 from ot_bridge.modbus_map import (
     CellCommand,
+    COIL_IDS_ALARM,
+    COIL_RUN,
+    COIL_SAFE_STOP,
     decode_angle,
     DOF,
     encode_angle,
     KIND_DWELL,
     KIND_IDLE,
     KIND_MOVE,
+    REG_CONTEXT,
+    REG_DURATION_MS,
+    REG_ELAPSED_MS,
+    REG_FINISHED,
+    REG_GRIPPER,
+    REG_KIND,
+    REG_PASSES,
+    REG_QTARGET,
+    REG_RUN,
+    REG_RUN_REQUEST,
+    REG_SEATS,
+    REG_SEQ,
+    REG_STEP,
 )
 from testbed_params import load
 
@@ -39,6 +55,7 @@ ROBOT = load("common", "robot")
 UNITS = load("common", "units")
 
 ATTACH, DETACH, SEAT = PARAMS.gripper_actions
+BITS_PER_BYTE = PARAMS.bits_per_byte
 
 
 def counts(q):
@@ -102,8 +119,8 @@ def serialize_program(start, program):
 
 def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
     """
-    Purpose:    Runs the serialized program scan by scan as the PLC would, for checking it against
-                the Python sequencer.
+    Purpose:    Runs the serialized program scan by scan as the PLC would after a run request, for
+                checking it against the Python sequencer.
     Input:      serialized dict; scan_period float s; passes int (0 repeats forever).
     Output:     list of CellCommand, one per scan.
     Complexity: O(scans).
@@ -118,6 +135,7 @@ def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
     started = None
     context = 0
     gripper = 0
+    seats = 0
     completed = 0
     seq = 0
     stream = []
@@ -128,12 +146,15 @@ def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
         kind = KIND_IDLE
         target = hold.copy()
         duration_ms = 0
+        elapsed_ms = 0
         if started is None:
             started = clock
             if step["gripper"] == ATTACH:
                 gripper = 1
             elif step["gripper"] == DETACH:
                 gripper = 0
+            elif step["gripper"] == SEAT:
+                seats += 1
             if step["context"] >= 0:
                 context = step["context"]
         elapsed = clock - started
@@ -142,11 +163,13 @@ def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
             kind = KIND_MOVE
             target = teach[step["teach"]]
             duration_ms = step["duration_ms"]
+            elapsed_ms = int(round(elapsed * UNITS.ms_per_s))
             done = elapsed >= step["duration_ms"] / UNITS.ms_per_s - NUMERICS.eps
             if done:
                 hold = target.copy()
         elif step["kind"] == KIND_DWELL:
             kind = KIND_DWELL
+            elapsed_ms = int(round(elapsed * UNITS.ms_per_s))
             done = elapsed >= step["duration_ms"] / UNITS.ms_per_s - NUMERICS.eps
         seq += 1
         stream.append(
@@ -157,6 +180,9 @@ def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
                 duration_ms=duration_ms,
                 context=context,
                 gripper=gripper,
+                passes=completed,
+                elapsed_ms=elapsed_ms,
+                seats=seats,
                 q_target=target.copy(),
             )
         )
@@ -171,23 +197,38 @@ def simulate(serialized, scan_period=CELL.scan_period_s, passes=1):
     return stream
 
 
+def _qx(coil):
+    """
+    Purpose:    Gives the IEC address of a coil, as OpenPLC maps coils to %QX (8 per byte).
+    Input:      coil int, Modbus coil number.
+    Output:     str, e.g. %QX1.0 for coil 8.
+    Complexity: O(1).
+    Hazards:    None.
+    """
+    return f"%QX{coil // BITS_PER_BYTE}.{coil % BITS_PER_BYTE}"
+
+
 def render_st(serialized):
     """
-    Purpose:    Renders the serialized program as the cell_sequencer Structured Text program.
+    Purpose:    Renders the serialized program as the cell_sequencer Structured Text program, with
+                the run handshake (a new run_request restarts the program from home), the step
+                clock that freezes while the IDS alarm coil pauses the cell, and the seat count.
     Input:      serialized dict.
     Output:     str.
     Complexity: O(steps + teach).
-    Hazards:    None.
+    Hazards:    The register and coil addresses come from modbus_map, so the ST and the Python
+                side cannot drift apart.
     """
     teach = serialized["teach"]
     steps = serialized["steps"]
     start = serialized["start"]
-    nt, ns = len(teach), len(steps)
+    nt, ns, last = len(teach), len(steps), DOF - 1
+    scan_ms = int(round(CELL.scan_period_s * UNITS.ms_per_s))
     init = []
     for i, row in enumerate(teach):
         init += [f"      teach[{i},{j}] := {value};" for j, value in enumerate(row)]
     for j, value in enumerate(start):
-        init.append(f"      hold[{j}] := {value};")
+        init.append(f"      home[{j}] := {value};")
     for i, step in enumerate(steps):
         init.append(
             f"      prog_kind[{i}] := {step['kind']}; prog_teach[{i}] := "
@@ -195,9 +236,13 @@ def render_st(serialized):
             f"{step['context']}; prog_grip[{i}] := {step['gripper']};"
         )
     init_block = "\n".join(init)
+    joints = "\n".join(f"    out_q{j} AT %QW{REG_QTARGET + j} : UINT;" for j in range(DOF))
+    copy_out = "\n".join(f"  out_q{j} := qbuf[{j}];" for j in range(DOF))
     return f"""PROGRAM cell_sequencer
   VAR
     initialized : BOOL := FALSE;
+    running : BOOL := FALSE;
+    last_run : UINT := 0;
     pidx : INT := 0;
     started : BOOL := FALSE;
     start_ms : DINT := 0;
@@ -206,13 +251,15 @@ def render_st(serialized):
     context : INT := 0;
     gripper : INT := 0;
     seq : UINT := 0;
+    seats : UINT := 0;
     completed : INT := 0;
     done : BOOL := FALSE;
     first : BOOL := FALSE;
     j : INT := 0;
-    hold : ARRAY[0..{DOF - 1}] OF UINT;
-    qbuf : ARRAY[0..{DOF - 1}] OF UINT;
-    teach : ARRAY[0..{nt - 1}, 0..{DOF - 1}] OF UINT;
+    home : ARRAY[0..{last}] OF UINT;
+    hold : ARRAY[0..{last}] OF UINT;
+    qbuf : ARRAY[0..{last}] OF UINT;
+    teach : ARRAY[0..{nt - 1}, 0..{last}] OF UINT;
     prog_kind : ARRAY[0..{ns - 1}] OF INT;
     prog_teach : ARRAY[0..{ns - 1}] OF INT;
     prog_ms : ARRAY[0..{ns - 1}] OF DINT;
@@ -220,40 +267,56 @@ def render_st(serialized):
     prog_grip : ARRAY[0..{ns - 1}] OF INT;
   END_VAR
   VAR
-    out_seq AT %QW0 : UINT;
-    out_step AT %QW1 : UINT;
-    out_kind AT %QW2 : UINT;
-    out_ms AT %QW3 : UINT;
-    out_ctx AT %QW4 : UINT;
-    out_grip AT %QW5 : UINT;
-    out_passes AT %QW6 : UINT;
-    out_finished AT %QW7 : UINT;
-    out_q0 AT %QW10 : UINT;
-    out_q1 AT %QW11 : UINT;
-    out_q2 AT %QW12 : UINT;
-    out_q3 AT %QW13 : UINT;
-    out_q4 AT %QW14 : UINT;
-    out_q5 AT %QW15 : UINT;
-    out_q6 AT %QW16 : UINT;
-    run_coil AT %QX0.0 : BOOL;
-    alarm_coil AT %QX1.0 : BOOL;
-    safe_coil AT %QX1.1 : BOOL;
+    out_seq AT %QW{REG_SEQ} : UINT;
+    out_step AT %QW{REG_STEP} : UINT;
+    out_kind AT %QW{REG_KIND} : UINT;
+    out_ms AT %QW{REG_DURATION_MS} : UINT;
+    out_ctx AT %QW{REG_CONTEXT} : UINT;
+    out_grip AT %QW{REG_GRIPPER} : UINT;
+    out_passes AT %QW{REG_PASSES} : UINT;
+    out_finished AT %QW{REG_FINISHED} : UINT;
+    out_elapsed AT %QW{REG_ELAPSED_MS} : UINT;
+    out_seats AT %QW{REG_SEATS} : UINT;
+{joints}
+    out_run AT %QW{REG_RUN} : UINT;
+    run_request AT %QW{REG_RUN_REQUEST} : UINT;
+    run_coil AT {_qx(COIL_RUN)} : BOOL;
+    alarm_coil AT {_qx(COIL_IDS_ALARM)} : BOOL;
+    safe_coil AT {_qx(COIL_SAFE_STOP)} : BOOL;
   END_VAR
 
   IF NOT initialized THEN
 {init_block}
-      FOR j := 0 TO {DOF - 1} DO qbuf[j] := hold[j]; END_FOR;
-      run_coil := TRUE;
+      FOR j := 0 TO {last} DO hold[j] := home[j]; qbuf[j] := home[j]; END_FOR;
       initialized := TRUE;
   END_IF;
 
-  clock_ms := clock_ms + 10;
+  IF run_request <> last_run THEN
+    last_run := run_request;
+    running := run_request <> 0;
+    pidx := 0;
+    started := FALSE;
+    clock_ms := 0;
+    seq := 0;
+    seats := 0;
+    completed := 0;
+    context := 0;
+    gripper := 0;
+    alarm_coil := FALSE;
+    out_kind := {KIND_IDLE};
+    out_ms := 0;
+    out_elapsed := 0;
+    out_step := 0;
+    FOR j := 0 TO {last} DO hold[j] := home[j]; qbuf[j] := home[j]; END_FOR;
+  END_IF;
+
   seq := seq + 1;
 
   IF alarm_coil THEN
     safe_coil := TRUE;
-  ELSE
+  ELSIF running THEN
     safe_coil := FALSE;
+    clock_ms := clock_ms + {scan_ms};
     IF NOT started THEN
       started := TRUE;
       start_ms := clock_ms;
@@ -262,30 +325,34 @@ def render_st(serialized):
       first := FALSE;
     END_IF;
     IF first THEN
-      IF prog_grip[pidx] = 1 THEN gripper := 1;
-      ELSIF prog_grip[pidx] = 2 THEN gripper := 0;
+      IF prog_grip[pidx] = {ATTACH} THEN gripper := 1;
+      ELSIF prog_grip[pidx] = {DETACH} THEN gripper := 0;
+      ELSIF prog_grip[pidx] = {SEAT} THEN seats := seats + 1;
       END_IF;
       IF prog_ctx[pidx] >= 0 THEN context := prog_ctx[pidx]; END_IF;
     END_IF;
     elapsed_ms := clock_ms - start_ms;
     done := TRUE;
-    out_kind := 0;
+    out_kind := {KIND_IDLE};
     out_ms := 0;
-    IF prog_kind[pidx] = 1 THEN
-      out_kind := 1;
+    out_elapsed := 0;
+    IF prog_kind[pidx] = {KIND_MOVE} THEN
+      out_kind := {KIND_MOVE};
       out_ms := DINT_TO_UINT(prog_ms[pidx]);
-      FOR j := 0 TO {DOF - 1} DO qbuf[j] := teach[prog_teach[pidx], j]; END_FOR;
+      out_elapsed := DINT_TO_UINT(elapsed_ms);
+      FOR j := 0 TO {last} DO qbuf[j] := teach[prog_teach[pidx], j]; END_FOR;
       IF elapsed_ms < prog_ms[pidx] THEN
         done := FALSE;
       ELSE
-        FOR j := 0 TO {DOF - 1} DO hold[j] := teach[prog_teach[pidx], j]; END_FOR;
+        FOR j := 0 TO {last} DO hold[j] := teach[prog_teach[pidx], j]; END_FOR;
       END_IF;
-    ELSIF prog_kind[pidx] = 2 THEN
-      out_kind := 2;
-      FOR j := 0 TO {DOF - 1} DO qbuf[j] := hold[j]; END_FOR;
+    ELSIF prog_kind[pidx] = {KIND_DWELL} THEN
+      out_kind := {KIND_DWELL};
+      out_elapsed := DINT_TO_UINT(elapsed_ms);
+      FOR j := 0 TO {last} DO qbuf[j] := hold[j]; END_FOR;
       IF elapsed_ms < prog_ms[pidx] THEN done := FALSE; END_IF;
     ELSE
-      FOR j := 0 TO {DOF - 1} DO qbuf[j] := hold[j]; END_FOR;
+      FOR j := 0 TO {last} DO qbuf[j] := hold[j]; END_FOR;
     END_IF;
     out_step := INT_TO_UINT(pidx);
     IF done THEN
@@ -296,24 +363,23 @@ def render_st(serialized):
         completed := completed + 1;
       END_IF;
     END_IF;
+  ELSE
+    safe_coil := FALSE;
   END_IF;
 
+  run_coil := running;
+  out_run := last_run;
   out_seq := seq;
   out_ctx := INT_TO_UINT(context);
   out_grip := INT_TO_UINT(gripper);
   out_passes := INT_TO_UINT(completed);
-  out_q0 := qbuf[0];
-  out_q1 := qbuf[1];
-  out_q2 := qbuf[2];
-  out_q3 := qbuf[3];
-  out_q4 := qbuf[4];
-  out_q5 := qbuf[5];
-  out_q6 := qbuf[6];
+  out_seats := seats;
+{copy_out}
 END_PROGRAM
 
 CONFIGURATION Config0
   RESOURCE Res0 ON PLC
-    TASK Main(INTERVAL := T#10ms, PRIORITY := 0);
+    TASK Main(INTERVAL := T#{scan_ms}ms, PRIORITY := 0);
     PROGRAM Inst0 WITH Main : cell_sequencer;
   END_RESOURCE
 END_CONFIGURATION
@@ -350,7 +416,13 @@ def build_from_urdf(
         urdf = f.read()
     stations = stations_from_urdf(urdf, start, source, destination, hover, grab, drop)
     program = build_program(
-        start, stations, payload_mass, travel_time, approach_time, dwell, places
+        start,
+        stations,
+        payload_mass=payload_mass,
+        travel_time=travel_time,
+        approach_time=approach_time,
+        dwell=dwell,
+        places=places,
     )
     teach_yaml = {
         "start": list(map(float, start)),
