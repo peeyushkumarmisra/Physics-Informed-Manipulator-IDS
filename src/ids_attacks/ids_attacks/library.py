@@ -26,10 +26,20 @@ import math
 import numpy as np
 
 # Every kind the scenario format accepts.
-KINDS = ('step', 'ramp', 'sine', 'scaling', 'freeze', 'replay', 'delay', 'noise', 'coordinated',
-         'drift_mimic')
+KINDS = (
+    "step",
+    "ramp",
+    "sine",
+    "scaling",
+    "freeze",
+    "replay",
+    "delay",
+    "noise",
+    "coordinated",
+    "drift_mimic",
+)
 # Kinds that need a history of past samples.
-LAGGED = ('replay', 'delay')
+LAGGED = ("replay", "delay")
 DOF = 7
 
 
@@ -71,56 +81,68 @@ class Truth:
     event_id: int
 
 
-NO_ATTACK = Truth(False, '', (False,) * DOF, 0.0, 0)
+NO_ATTACK = Truth(False, "", (False,) * DOF, 0.0, 0)
 
 
 def _finite(value, what):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f'{what} must be a finite number')
+        raise ValueError(f"{what} must be a finite number")
     return float(value)
 
 
 # Build and validate one attack: unknown kinds, joints outside a1..a7, missing or non-finite
 # magnitudes and missing lags are rejected.
-def make_attack(event_id, kind, joints, magnitude=None, start=0.0, duration=0.0, frequency=0.0,
-                lag=0.0, magnitudes=(), seed=0):
+def make_attack(
+    event_id,
+    kind,
+    joints,
+    magnitude=None,
+    start=0.0,
+    duration=0.0,
+    frequency=0.0,
+    lag=0.0,
+    magnitudes=(),
+    seed=0,
+):
     if kind not in KINDS:
-        raise ValueError(f'kind must be one of {KINDS}')
+        raise ValueError(f"kind must be one of {KINDS}")
     if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 1:
-        raise ValueError('id must be a positive integer')
+        raise ValueError("id must be a positive integer")
     joints = tuple(joints)
-    if not joints or any(isinstance(j, bool) or not isinstance(j, int) or not 0 <= j < DOF
-                         for j in joints):
-        raise ValueError('joints must be joint numbers from 1 to 7')
+    if not joints or any(
+        isinstance(j, bool) or not isinstance(j, int) or not 0 <= j < DOF for j in joints
+    ):
+        raise ValueError("joints must be joint numbers from 1 to 7")
     if len(set(joints)) != len(joints):
-        raise ValueError('joints must not repeat')
-    start = _finite(start, 'start')
-    duration = _finite(duration, 'duration')
+        raise ValueError("joints must not repeat")
+    start = _finite(start, "start")
+    duration = _finite(duration, "duration")
     if start < 0.0 or duration <= 0.0:
-        raise ValueError('start must be >= 0 and duration > 0')
-    magnitudes = tuple(_finite(m, 'magnitudes') for m in (magnitudes or ()))
+        raise ValueError("start must be >= 0 and duration > 0")
+    magnitudes = tuple(_finite(m, "magnitudes") for m in (magnitudes or ()))
     if magnitudes and len(magnitudes) != len(joints):
-        raise ValueError('magnitudes must have one value per joint')
+        raise ValueError("magnitudes must have one value per joint")
     if magnitude is None:
         magnitude = max((abs(m) for m in magnitudes), default=0.0)
-    magnitude = _finite(magnitude, 'magnitude')
-    frequency = _finite(frequency, 'frequency')
-    lag = _finite(lag, 'lag')
+    magnitude = _finite(magnitude, "magnitude")
+    frequency = _finite(frequency, "frequency")
+    lag = _finite(lag, "lag")
     values = magnitudes or (magnitude,)
-    if kind == 'coordinated' and len(joints) < 2:
-        raise ValueError('coordinated attacks need at least two joints')
-    if kind == 'sine' and frequency <= 0.0:
-        raise ValueError('sine attacks need frequency > 0')
-    if kind == 'scaling' and any(m <= 0.0 for m in values):
-        raise ValueError('scaling factors must be positive')
-    if kind == 'noise' and any(m < 0.0 for m in values):
-        raise ValueError('noise magnitudes must be >= 0')
+    if kind == "coordinated" and len(joints) < 2:
+        raise ValueError("coordinated attacks need at least two joints")
+    if kind == "sine" and frequency <= 0.0:
+        raise ValueError("sine attacks need frequency > 0")
+    if kind == "scaling" and any(m <= 0.0 for m in values):
+        raise ValueError("scaling factors must be positive")
+    if kind == "noise" and any(m < 0.0 for m in values):
+        raise ValueError("noise magnitudes must be >= 0")
     if kind in LAGGED and lag <= 0.0:
-        raise ValueError(f'{kind} attacks need lag > 0')
-    if kind == 'drift_mimic' and any(m < 0.0 for m in values):
-        raise ValueError('drift_mimic magnitudes must be >= 0')
-    return Attack(event_id, kind, joints, magnitude, start, duration, frequency, lag, magnitudes,
-                  int(seed))
+        raise ValueError(f"{kind} attacks need lag > 0")
+    if kind == "drift_mimic" and any(m < 0.0 for m in values):
+        raise ValueError("drift_mimic magnitudes must be >= 0")
+    return Attack(
+        event_id, kind, joints, magnitude, start, duration, frequency, lag, magnitudes, int(seed)
+    )
 
 
 # All attacks of a scenario, sorted by start time.
@@ -169,15 +191,15 @@ class AttackSchedule:
     # State taken when an attack begins: the start sample, the replay window and the seeded
     # noise generator.
     def _start(self, attack, q, v, a):
-        state = {'q0': q.copy(), 'v0': v.copy(), 'a0': a.copy()}
-        if attack.kind == 'replay':
+        state = {"q0": q.copy(), "v0": v.copy(), "a0": a.copy()}
+        if attack.kind == "replay":
             t0 = attack.start - attack.lag
             segment = [s for s in self._history if t0 <= s[0] < attack.start]
             if not segment:
                 segment = [self._history[0]]
-            state['segment'] = segment
-        if attack.kind == 'noise':
-            state['rng'] = np.random.default_rng([attack.seed, attack.event_id])
+            state["segment"] = segment
+        if attack.kind == "noise":
+            state["rng"] = np.random.default_rng([attack.seed, attack.event_id])
         return state
 
     # The recorded sample closest to time t (for replay and delay).
@@ -193,26 +215,26 @@ class AttackSchedule:
     # The formulas of the table above, for one joint.
     def _effect(self, attack, state, j, m, t, tau, q, v, a, q2, v2, a2):
         kind = attack.kind
-        if kind in ('step', 'coordinated'):
+        if kind in ("step", "coordinated"):
             q2[j] += m
-        elif kind == 'ramp':
+        elif kind == "ramp":
             q2[j] += m * tau
             v2[j] += m
-        elif kind == 'sine':
+        elif kind == "sine":
             w = 2.0 * math.pi * attack.frequency
             q2[j] += m * math.sin(w * tau)
             v2[j] += m * w * math.cos(w * tau)
             a2[j] -= m * w * w * math.sin(w * tau)
-        elif kind == 'scaling':
-            q2[j] = state['q0'][j] + m * (q[j] - state['q0'][j])
+        elif kind == "scaling":
+            q2[j] = state["q0"][j] + m * (q[j] - state["q0"][j])
             v2[j] = m * v[j]
             a2[j] = m * a[j]
-        elif kind == 'freeze':
-            q2[j] = state['q0'][j]
+        elif kind == "freeze":
+            q2[j] = state["q0"][j]
             v2[j] = 0.0
             a2[j] = 0.0
-        elif kind == 'replay':
-            segment = state['segment']
+        elif kind == "replay":
+            segment = state["segment"]
             period = max(attack.lag, 1e-9)
             target = segment[0][0] + math.fmod(tau, period)
             chosen = segment[0]
@@ -222,12 +244,12 @@ class AttackSchedule:
                 else:
                     break
             q2[j], v2[j], a2[j] = chosen[1][j], chosen[2][j], chosen[3][j]
-        elif kind == 'delay':
+        elif kind == "delay":
             sample = self._lagged(t - attack.lag)
             q2[j], v2[j], a2[j] = sample[1][j], sample[2][j], sample[3][j]
-        elif kind == 'noise':
-            q2[j] += state['rng'].normal(0.0, m) if m > 0.0 else 0.0
-        elif kind == 'drift_mimic':
+        elif kind == "noise":
+            q2[j] += state["rng"].normal(0.0, m) if m > 0.0 else 0.0
+        elif kind == "drift_mimic":
             c = m * min(tau / attack.duration, 1.0)
             rate = m / attack.duration if tau < attack.duration else 0.0
             q2[j] -= c * v[j]

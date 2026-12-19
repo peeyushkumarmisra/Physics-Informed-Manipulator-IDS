@@ -17,33 +17,33 @@
 namespace ids_core {
 
 class ClosedLoopModel {
- public:
-  ClosedLoopModel(iiwa_control_law::RobotModel& model, const ModelConfig& config,
-                  InputSource source);
+  public:
+    ClosedLoopModel(iiwa_control_law::RobotModel& model, const ModelConfig& config,
+                    InputSource source);
 
-  // Advance state x by `steps` controller ticks. Optionally returns the Jacobians
-  // F (state -> state) and G (disturbance -> state) for the Kalman filter.
-  void propagate(State& x, double t0, int steps, const ReferenceTrack& track,
-                 const Vec7& applied_torque, Mat21* f, Mat21x7* g,
-                 const Vec7* disturbance = nullptr);
+    // Advance state x by `steps` controller ticks. Optionally returns the Jacobians
+    // F (state -> state) and G (disturbance -> state) for the Kalman filter.
+    void propagate(State& x, double t0, int steps, const ReferenceTrack& track,
+                   const Vec7& applied_torque, Mat21* f, Mat21x7* g,
+                   const Vec7* disturbance = nullptr);
 
-  // Torque the controller should apply for this reference sample (command check).
-  Vec7 nominalTorque(const Vec7& q, const Vec7& v, const iiwa_control_law::ReferenceSample& sample,
-                     double t);
+    // Torque the controller should apply for this reference sample (command check).
+    Vec7 nominalTorque(const Vec7& q, const Vec7& v,
+                       const iiwa_control_law::ReferenceSample& sample, double t);
 
-  InputSource source() const { return source_; }
-  iiwa_control_law::RobotModel& robot() { return model_; }
+    InputSource source() const { return source_; }
+    iiwa_control_law::RobotModel& robot() { return model_; }
 
- private:
-  iiwa_control_law::RobotModel& model_;
-  ModelConfig config_;
-  InputSource source_;
-  Mat7 da_dq_;
-  Mat7 da_dv_;
-  Mat7 minv_;
-  Mat7 dg_dq_;
-  Mat21 step_;
-  Mat21x7 step_input_;
+  private:
+    iiwa_control_law::RobotModel& model_;
+    ModelConfig config_;
+    InputSource source_;
+    Mat7 da_dq_;
+    Mat7 da_dv_;
+    Mat7 minv_;
+    Mat7 dg_dq_;
+    Mat21 step_;
+    Mat21x7 step_input_;
 };
 
 }  // namespace ids_core

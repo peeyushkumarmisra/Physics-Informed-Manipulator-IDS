@@ -1,4 +1,3 @@
-
 import time
 
 import rclpy
@@ -17,33 +16,42 @@ def stamp_of(msg):
 class RunSupervisor(Node):
 
     def __init__(self):
-        super().__init__('run_supervisor')
-        self.declare_parameter('duration', 60.0)
-        self.declare_parameter('summary_file', '')
-        self.declare_parameter('start_timeout', 300.0)
-        self.declare_parameter('progress_period', 30.0)
-        self.declare_parameter('namespaces', ['ids', 'ids_thesis'])
-        self.declare_parameter('effort_limits', list(EFFORT_LIMITS))
-        self.declare_parameter('saturation_warning', 0.01)
-        namespaces = list(self.get_parameter('namespaces').value)
-        self.monitor = RunMonitor(self.get_parameter('duration').value, namespaces,
-                                  self.get_parameter('effort_limits').value,
-                                  self.get_parameter('saturation_warning').value)
+        super().__init__("run_supervisor")
+        self.declare_parameter("duration", 60.0)
+        self.declare_parameter("summary_file", "")
+        self.declare_parameter("start_timeout", 300.0)
+        self.declare_parameter("progress_period", 30.0)
+        self.declare_parameter("namespaces", ["ids", "ids_thesis"])
+        self.declare_parameter("effort_limits", list(EFFORT_LIMITS))
+        self.declare_parameter("saturation_warning", 0.01)
+        namespaces = list(self.get_parameter("namespaces").value)
+        self.monitor = RunMonitor(
+            self.get_parameter("duration").value,
+            namespaces,
+            self.get_parameter("effort_limits").value,
+            self.get_parameter("saturation_warning").value,
+        )
         self.status = None
-        self._summary_file = self.get_parameter('summary_file').value
-        self._start_timeout = self.get_parameter('start_timeout').value
-        self._period = self.get_parameter('progress_period').value
+        self._summary_file = self.get_parameter("summary_file").value
+        self._start_timeout = self.get_parameter("start_timeout").value
+        self._period = self.get_parameter("progress_period").value
         self._next_progress = self._period
         self._started = time.monotonic()
-        self.create_subscription(JointReference, '/plc/reference', self._on_reference, 100)
-        self.declare_parameter('measurement_topic', '/robot/measurement')
-        self.create_subscription(JointMeasurement, self.get_parameter('measurement_topic').value,
-                                 self._on_measurement, 100)
+        self.create_subscription(JointReference, "/plc/reference", self._on_reference, 100)
+        self.declare_parameter("measurement_topic", "/robot/measurement")
+        self.create_subscription(
+            JointMeasurement,
+            self.get_parameter("measurement_topic").value,
+            self._on_measurement,
+            100,
+        )
         for ns in namespaces:
-            self.create_subscription(IdsStatus, f'/{ns}/status',
-                                     lambda msg, ns=ns: self._on_status(ns, msg), 100)
-        self.get_logger().info(f'run lasts {self.monitor.duration:.0f} s after the first '
-                               'reference')
+            self.create_subscription(
+                IdsStatus, f"/{ns}/status", lambda msg, ns=ns: self._on_status(ns, msg), 100
+            )
+        self.get_logger().info(
+            f"run lasts {self.monitor.duration:.0f} s after the first " "reference"
+        )
 
     def _on_reference(self, msg):
         if self.status is not None:
@@ -53,7 +61,7 @@ class RunSupervisor(Node):
             self._next_progress += self._period
             self.get_logger().info(self.monitor.progress())
         if done:
-            self.finish('complete')
+            self.finish("complete")
 
     def _on_measurement(self, msg):
         self.monitor.on_measurement(msg.effort_applied, msg.halted, stamp_of(msg))
@@ -62,19 +70,22 @@ class RunSupervisor(Node):
         self.monitor.on_status(namespace, stamp_of(msg), msg.mode, msg.alarm)
 
     def check_timeout(self):
-        if (self.status is None and not self.monitor.started
-                and time.monotonic() - self._started > self._start_timeout):
-            self.finish('no_reference')
+        if (
+            self.status is None
+            and not self.monitor.started
+            and time.monotonic() - self._started > self._start_timeout
+        ):
+            self.finish("no_reference")
 
     def finish(self, status):
         self.status = status
         summary = self.monitor.summary(status)
         if self._summary_file:
-            with open(self._summary_file, 'w') as f:
+            with open(self._summary_file, "w") as f:
                 yaml.safe_dump(summary, f, sort_keys=False)
-        for warning in summary['warnings']:
+        for warning in summary["warnings"]:
             self.get_logger().warn(warning)
-        self.get_logger().info(f'run {status}: {self.monitor.progress()}')
+        self.get_logger().info(f"run {status}: {self.monitor.progress()}")
 
 
 def main(args=None):
@@ -87,8 +98,8 @@ def main(args=None):
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     if node.status is None:
-        node.finish('interrupted')
-    code = 0 if node.status == 'complete' else 1
+        node.finish("interrupted")
+    code = 0 if node.status == "complete" else 1
     node.destroy_node()
     if rclpy.ok():
         rclpy.shutdown()

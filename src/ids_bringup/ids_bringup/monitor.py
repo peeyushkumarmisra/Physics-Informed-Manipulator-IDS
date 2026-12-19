@@ -1,12 +1,16 @@
-
-MODES = {0: 'waiting', 1: 'calibrating', 2: 'armed', 3: 'fault'}
+MODES = {0: "waiting", 1: "calibrating", 2: "armed", 3: "fault"}
 EFFORT_LIMITS = (320.0, 320.0, 176.0, 176.0, 110.0, 40.0, 40.0)
 
 
 class RunMonitor:
 
-    def __init__(self, duration, namespaces=('ids', 'ids_thesis'), effort_limits=EFFORT_LIMITS,
-                 saturation_warning=0.01):
+    def __init__(
+        self,
+        duration,
+        namespaces=("ids", "ids_thesis"),
+        effort_limits=EFFORT_LIMITS,
+        saturation_warning=0.01,
+    ):
         self.duration = float(duration)
         self.first_reference = None
         self.last_reference = None
@@ -18,8 +22,10 @@ class RunMonitor:
         self.tracking_seen = False
         self.halted_windows = 0
         self.first_halt = None
-        self.ids = {ns: {'status_messages': 0, 'alarm_samples': 0, 'first_alarm': None,
-                         'modes': {}} for ns in namespaces}
+        self.ids = {
+            ns: {"status_messages": 0, "alarm_samples": 0, "first_alarm": None, "modes": {}}
+            for ns in namespaces
+        }
 
     @property
     def started(self):
@@ -59,51 +65,54 @@ class RunMonitor:
 
     def on_status(self, namespace, stamp, mode, alarm):
         s = self.ids[namespace]
-        s['status_messages'] += 1
+        s["status_messages"] += 1
         name = MODES.get(mode, str(mode))
-        s['modes'][name] = s['modes'].get(name, 0) + 1
+        s["modes"][name] = s["modes"].get(name, 0) + 1
         if alarm:
-            s['alarm_samples'] += 1
-            if s['first_alarm'] is None and self.started:
-                s['first_alarm'] = round(stamp - self.first_reference, 3)
+            s["alarm_samples"] += 1
+            if s["first_alarm"] is None and self.started:
+                s["first_alarm"] = round(stamp - self.first_reference, 3)
 
     def progress(self):
-        parts = [f't={self.elapsed:.0f}/{self.duration:.0f} s', f'references {self.references}']
+        parts = [f"t={self.elapsed:.0f}/{self.duration:.0f} s", f"references {self.references}"]
         if self.halted_windows:
-            parts.append(f'halted {self.halted_windows} windows from t={self.first_halt} s')
+            parts.append(f"halted {self.halted_windows} windows from t={self.first_halt} s")
         for ns, s in self.ids.items():
             parts.append(f'{ns}: {s["status_messages"]} status, {s["alarm_samples"]} alarm')
-        return ', '.join(parts)
+        return ", ".join(parts)
 
     def warnings(self):
         out = []
         if not self.started:
-            out.append('no /plc/reference received: check the planner and the gripper start-up')
+            out.append("no /plc/reference received: check the planner and the gripper start-up")
         elif self.measurements == 0:
-            out.append('no /robot/measurement received: is the tracking controller active?')
+            out.append("no /robot/measurement received: is the tracking controller active?")
         elif self.torque_saturation > self.saturation_warning:
-            out.append(f'torque at an effort limit in {100.0 * self.torque_saturation:.1f}% of '
-                       'measurement windows: the arm is not tracking (blocked, at a joint limit '
-                       'or in contact), so this run is not nominal')
+            out.append(
+                f"torque at an effort limit in {100.0 * self.torque_saturation:.1f}% of "
+                "measurement windows: the arm is not tracking (blocked, at a joint limit "
+                "or in contact), so this run is not nominal"
+            )
         for ns, s in self.ids.items():
-            if s['status_messages'] == 0:
-                out.append(f'no /{ns}/status received: is the IDS running on the monitor network?')
-            elif s['modes'].get('fault'):
-                out.append(f'/{ns} reported FAULT: missing calibration or fingerprint mismatch')
+            if s["status_messages"] == 0:
+                out.append(f"no /{ns}/status received: is the IDS running on the monitor network?")
+            elif s["modes"].get("fault"):
+                out.append(f"/{ns} reported FAULT: missing calibration or fingerprint mismatch")
         return out
 
     def summary(self, status):
         return {
-            'status': status,
-            'duration': self.duration,
-            'elapsed': round(self.elapsed, 3),
-            'first_reference': self.first_reference,
-            'references': self.references,
-            'measurements': self.measurements,
-            'torque_saturation': (None if self.torque_saturation is None
-                                  else round(self.torque_saturation, 4)),
-            'halted_windows': self.halted_windows,
-            'first_halt': self.first_halt,
-            'ids': self.ids,
-            'warnings': self.warnings(),
+            "status": status,
+            "duration": self.duration,
+            "elapsed": round(self.elapsed, 3),
+            "first_reference": self.first_reference,
+            "references": self.references,
+            "measurements": self.measurements,
+            "torque_saturation": (
+                None if self.torque_saturation is None else round(self.torque_saturation, 4)
+            ),
+            "halted_windows": self.halted_windows,
+            "first_halt": self.first_halt,
+            "ids": self.ids,
+            "warnings": self.warnings(),
         }

@@ -1,6 +1,13 @@
-from ot_bridge.modbus_map import (COIL_COUNT, CellCommand, COMMAND_REGISTERS, STATUS_BASE,
-                                  STATUS_HALTED, STATUS_REFERENCE_SEQ, STATUS_REGISTERS,
-                                  STATUS_STEP_ACK)
+from ot_bridge.modbus_map import (
+    COIL_COUNT,
+    CellCommand,
+    COMMAND_REGISTERS,
+    STATUS_BASE,
+    STATUS_HALTED,
+    STATUS_REFERENCE_SEQ,
+    STATUS_REGISTERS,
+    STATUS_STEP_ACK,
+)
 
 FC_COIL = 1
 FC_DISCRETE = 2
@@ -13,6 +20,7 @@ INPUT_SIZE = 16
 
 def new_context():
     from pymodbus.datastore import ModbusSequentialDataBlock
+
     try:
         from pymodbus.datastore import ModbusSlaveContext as DeviceContext
     except ImportError:
@@ -21,7 +29,8 @@ def new_context():
         co=ModbusSequentialDataBlock(0x00, [0] * COIL_COUNT),
         di=ModbusSequentialDataBlock(0x00, [0] * COIL_COUNT),
         hr=ModbusSequentialDataBlock(0x00, [0] * HOLDING_SIZE),
-        ir=ModbusSequentialDataBlock(0x00, [0] * INPUT_SIZE))
+        ir=ModbusSequentialDataBlock(0x00, [0] * INPUT_SIZE),
+    )
 
 
 class Store:
@@ -77,10 +86,10 @@ class LocalStore(Store):
         self._ir = [0] * INPUT_SIZE
 
     def read_holding(self, address, count):
-        return list(self._hr[address:address + count])
+        return list(self._hr[address : address + count])
 
     def write_holding(self, address, values):
-        self._hr[address:address + len(values)] = [int(v) & 0xFFFF for v in values]
+        self._hr[address : address + len(values)] = [int(v) & 0xFFFF for v in values]
 
     def read_coil(self, address):
         return bool(self._co[address])
@@ -89,10 +98,10 @@ class LocalStore(Store):
         self._co[address] = 1 if value else 0
 
     def read_input(self, address, count):
-        return list(self._ir[address:address + count])
+        return list(self._ir[address : address + count])
 
     def write_input(self, address, values):
-        self._ir[address:address + len(values)] = [int(v) & 0xFFFF for v in values]
+        self._ir[address : address + len(values)] = [int(v) & 0xFFFF for v in values]
 
 
 def _call(method, *args, device_id, **kwargs):
@@ -109,6 +118,7 @@ class TcpStore(Store):
 
     def __init__(self, host, port=502, device_id=1, timeout=1.0):
         from pymodbus.client import ModbusTcpClient
+
         self.client = ModbusTcpClient(host, port=port, timeout=timeout)
         self.device_id = device_id
 
@@ -119,33 +129,35 @@ class TcpStore(Store):
         self.client.close()
 
     def read_holding(self, address, count):
-        rr = _call(self.client.read_holding_registers, address, count=count,
-                   device_id=self.device_id)
+        rr = _call(
+            self.client.read_holding_registers, address, count=count, device_id=self.device_id
+        )
         if rr.isError():
-            raise IOError(f'read_holding {address}+{count}: {rr}')
+            raise IOError(f"read_holding {address}+{count}: {rr}")
         return list(rr.registers)
 
     def write_holding(self, address, values):
         rr = _call(self.client.write_registers, address, list(values), device_id=self.device_id)
         if rr.isError():
-            raise IOError(f'write_holding {address}: {rr}')
+            raise IOError(f"write_holding {address}: {rr}")
 
     def read_coil(self, address):
         rr = _call(self.client.read_coils, address, count=1, device_id=self.device_id)
         if rr.isError():
-            raise IOError(f'read_coil {address}: {rr}')
+            raise IOError(f"read_coil {address}: {rr}")
         return bool(rr.bits[0])
 
     def write_coil(self, address, value):
         rr = _call(self.client.write_coil, address, bool(value), device_id=self.device_id)
         if rr.isError():
-            raise IOError(f'write_coil {address}: {rr}')
+            raise IOError(f"write_coil {address}: {rr}")
 
     def read_input(self, address, count):
-        rr = _call(self.client.read_input_registers, address, count=count,
-                   device_id=self.device_id)
+        rr = _call(
+            self.client.read_input_registers, address, count=count, device_id=self.device_id
+        )
         if rr.isError():
-            raise IOError(f'read_input {address}+{count}: {rr}')
+            raise IOError(f"read_input {address}+{count}: {rr}")
         return list(rr.registers)
 
 
@@ -167,5 +179,8 @@ def write_status(store, halted, step_ack, reference_seq):
 
 def read_status(store):
     values = store.read_holding(STATUS_BASE, STATUS_REGISTERS)
-    return {'halted': bool(values[STATUS_HALTED]), 'step_ack': values[STATUS_STEP_ACK],
-            'reference_seq': values[STATUS_REFERENCE_SEQ]}
+    return {
+        "halted": bool(values[STATUS_HALTED]),
+        "step_ack": values[STATUS_STEP_ACK],
+        "reference_seq": values[STATUS_REFERENCE_SEQ],
+    }

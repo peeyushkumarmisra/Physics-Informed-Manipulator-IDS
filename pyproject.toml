@@ -1,0 +1,20 @@
+# pyproject.toml: tool settings only (Black, Ruff, pytest); dependencies live in requirements.txt and package.xml.
+# --- Baseline ---
+[tool.black] # :ST:
+line-length = 99 # :ST:
+skip-magic-trailing-comma = true # :ST:
+target-version = ["py312"] # :ST:
+
+[tool.ruff] # :ST:
+line-length = 99 # :ST:
+target-version = "py312" # :ST:
+
+[tool.ruff.lint] # :ST:
+# pycodestyle and pyflakes, the same checks flake8 ran before
+select = ["E", "F", "W"] # :ST:
+
+[tool.pytest.ini_options] # :ST:
+# --- Project additions ---
+# analysis/ and the params loader are not on the ROS path when pytest runs from the repo root
+pythonpath = ["analysis", "src/testbed_params"] # :SP:
+testpaths = ["analysis/tests"] # :SP:

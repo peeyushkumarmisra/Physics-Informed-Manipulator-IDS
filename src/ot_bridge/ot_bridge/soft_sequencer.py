@@ -3,8 +3,8 @@ import numpy as np
 from ids_experiments.sequencer import Command, Dwell, Move, SetContext
 from ot_bridge.modbus_map import CellCommand, KIND_DWELL, KIND_IDLE, KIND_MOVE
 
-ATTACH_NAMES = ('attach',)
-DETACH_NAMES = ('detach', 'release')
+ATTACH_NAMES = ("attach",)
+DETACH_NAMES = ("detach", "release")
 
 
 class SoftSequencer:
@@ -46,7 +46,7 @@ class SoftSequencer:
                         self._gripper = 1
                     elif step.name in DETACH_NAMES:
                         self._gripper = 0
-                    elif step.name == 'seat':
+                    elif step.name == "seat":
                         seat = step.args
                 elif isinstance(step, SetContext):
                     self._context = int(step.context)
@@ -65,10 +65,17 @@ class SoftSequencer:
                 done = elapsed >= step.duration - 1e-9
             if done:
                 self._advance()
-        command = CellCommand(seq=self._seq, step=index, kind=kind, duration_ms=duration_ms,
-                              context=self._context, gripper=self._gripper,
-                              passes=self._completed, finished=int(self._finished),
-                              q_target=target)
+        command = CellCommand(
+            seq=self._seq,
+            step=index,
+            kind=kind,
+            duration_ms=duration_ms,
+            context=self._context,
+            gripper=self._gripper,
+            passes=self._completed,
+            finished=int(self._finished),
+            q_target=target,
+        )
         self._seq += 1
         return command, seat
 
@@ -80,4 +87,3 @@ class SoftSequencer:
             self._completed += 1
             if self._passes and self._completed >= self._passes:
                 self._finished = True
-                

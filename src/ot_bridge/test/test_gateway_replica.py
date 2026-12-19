@@ -3,8 +3,7 @@ import numpy as np
 from ids_experiments.sequencer import shuttle_program
 from ot_bridge.ids_replica import ReplicaCore
 from ot_bridge.modbus_io import LocalStore
-from ot_bridge.modbus_map import (COIL_SAFE_STOP, COMMAND_REGISTERS,
-                                  poison_registers)
+from ot_bridge.modbus_map import COIL_SAFE_STOP, COMMAND_REGISTERS, poison_registers
 from ot_bridge.robot_gateway import GatewayCore
 from ot_bridge.soft_plc import PlcCore
 
@@ -15,8 +14,12 @@ def _program():
     def station(seed):
         r = np.random.default_rng(seed)
         base = START + r.uniform(-0.4, 0.4, 7)
-        return {'hover': base, 'grab': base + r.uniform(-0.1, 0.1, 7),
-                'drop': base + r.uniform(-0.1, 0.1, 7)}
+        return {
+            "hover": base,
+            "grab": base + r.uniform(-0.1, 0.1, 7),
+            "drop": base + r.uniform(-0.1, 0.1, 7),
+        }
+
     return shuttle_program(station(1), station(2), 5.0, 4.0, 2.0, 0.5, ((0.0, 0.5), (-0.5, 0.0)))
 
 
@@ -32,7 +35,7 @@ def test_gateway_and_replica_agree_without_an_attack():
         control.write_coil(COIL_SAFE_STOP, truth.read_coil(COIL_SAFE_STOP))
         g = gateway.tick(t, control)
         r = replica.tick(t, truth)
-        worst = max(worst, float(np.abs(g['position'] - r['position']).max()))
+        worst = max(worst, float(np.abs(g["position"] - r["position"]).max()))
     assert worst == 0.0
 
 
@@ -52,7 +55,7 @@ def test_setpoint_mitm_diverges_only_on_the_attacked_joint():
         g = gateway.tick(t, control)
         r = replica.tick(t, truth)
         if 1500 <= k < 3000:
-            diffs.append(g['position'] - r['position'])
+            diffs.append(g["position"] - r["position"])
     diffs = np.array(diffs)
     assert abs(np.abs(diffs[:, joint]).max() - gamma) < 1e-4
     assert np.abs(np.delete(diffs, joint, axis=1)).max() < 1e-9
@@ -63,4 +66,4 @@ def test_gateway_reports_safe_stop_from_the_coil():
     PlcCore(START, _program(), passes=1).scan(store)
     store.write_coil(COIL_SAFE_STOP, True)
     out = GatewayCore(START).tick(0.0, store)
-    assert out['safe_stop']
+    assert out["safe_stop"]

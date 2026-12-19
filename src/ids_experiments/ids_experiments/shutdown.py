@@ -9,10 +9,9 @@ STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
 
 def init(args=None, context=None, domain_id=None):
-    kwargs = {'args': args, 'context': context,
-              'signal_handler_options': SignalHandlerOptions.NO}
+    kwargs = {"args": args, "context": context, "signal_handler_options": SignalHandlerOptions.NO}
     if domain_id is not None:
-        kwargs['domain_id'] = int(domain_id)
+        kwargs["domain_id"] = int(domain_id)
     rclpy.init(**kwargs)
 
 
@@ -54,8 +53,10 @@ def spin_until_shutdown(*nodes, stop=None, period=0.1, executor_type=SingleThrea
         executor.add_node(node)
         executors.append(executor)
     errors = []
-    threads = [threading.Thread(target=_spin, args=(e, n, stop, period, errors), daemon=True)
-               for e, n in zip(executors[1:], nodes[1:])]
+    threads = [
+        threading.Thread(target=_spin, args=(e, n, stop, period, errors), daemon=True)
+        for e, n in zip(executors[1:], nodes[1:])
+    ]
     try:
         for t in threads:
             t.start()

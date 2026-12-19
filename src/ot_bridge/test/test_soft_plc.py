@@ -12,8 +12,12 @@ def _program():
     def station(seed):
         r = np.random.default_rng(seed)
         base = START + r.uniform(-0.4, 0.4, 7)
-        return {'hover': base, 'grab': base + r.uniform(-0.1, 0.1, 7),
-                'drop': base + r.uniform(-0.1, 0.1, 7)}
+        return {
+            "hover": base,
+            "grab": base + r.uniform(-0.1, 0.1, 7),
+            "drop": base + r.uniform(-0.1, 0.1, 7),
+        }
+
     return shuttle_program(station(1), station(2), 5.0, 4.0, 2.0, 0.5, ((0.0, 0.5), (-0.5, 0.0)))
 
 

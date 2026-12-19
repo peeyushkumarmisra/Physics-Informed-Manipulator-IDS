@@ -11,10 +11,20 @@
 import numpy as np
 
 DOF = 7
-KINDS = ('step', 'ramp', 'sine', 'scaling', 'freeze', 'replay', 'delay', 'noise', 'coordinated',
-         'drift_mimic')
+KINDS = (
+    "step",
+    "ramp",
+    "sine",
+    "scaling",
+    "freeze",
+    "replay",
+    "delay",
+    "noise",
+    "coordinated",
+    "drift_mimic",
+)
 # The two live IDS instances recorded in every run.
-INSTANCES = {'v2': '/ids/status', 'thesis': '/ids_thesis/status'}
+INSTANCES = {"v2": "/ids/status", "thesis": "/ids_thesis/status"}
 
 # Status row: mode, alarm, latched, primary joint, alarm mask, NIS, then 7 values each of
 #             disturbance, fast, slow and command statistics, friction estimate, and the limit.
@@ -54,7 +64,7 @@ def joints_of(bits):
 
 
 def joint_label(joints):
-    return '+'.join(f'a{j + 1}' for j in joints) if joints else '-'
+    return "+".join(f"a{j + 1}" for j in joints) if joints else "-"
 
 
 def kind_index(kind):
@@ -63,7 +73,7 @@ def kind_index(kind):
 
 def kind_name(index):
     i = int(index)
-    return KINDS[i] if 0 <= i < len(KINDS) else 'unknown'
+    return KINDS[i] if 0 <= i < len(KINDS) else "unknown"
 
 
 # Turn ids_replay output into the status layout, so live and replayed detectors are scored by
@@ -90,7 +100,7 @@ def status_from_replay(windows, limit):
 def pad_status(status):
     s = np.asarray(status, dtype=float)
     if s.ndim != 2 or s.shape[1] not in (STATUS_COLUMNS - 1, STATUS_COLUMNS):
-        raise ValueError(f'status arrays need {STATUS_COLUMNS} columns')
+        raise ValueError(f"status arrays need {STATUS_COLUMNS} columns")
     if s.shape[1] == STATUS_COLUMNS:
         return s
     return np.hstack([s, np.full((len(s), 1), np.nan)])

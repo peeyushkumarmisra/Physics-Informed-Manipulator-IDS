@@ -24,39 +24,47 @@ class GatewayCore:
         position, velocity, acceleration = self._generator.step(t, command)
         edge = None
         if command.gripper != self._gripper:
-            edge = 'attach' if command.gripper else 'detach'
+            edge = "attach" if command.gripper else "detach"
             self._gripper = command.gripper
         safe_stop = store.read_coil(COIL_SAFE_STOP)
         self._reference_seq = (self._reference_seq + 1) & 0xFFFF
         write_status(store, safe_stop, command.step, self._reference_seq)
-        return {'position': position, 'velocity': velocity, 'acceleration': acceleration,
-                'context': int(command.context),
-                'mass': self._mass if command.context else 0.0,
-                'seq': int(command.seq), 'gripper_edge': edge, 'safe_stop': safe_stop}
+        return {
+            "position": position,
+            "velocity": velocity,
+            "acceleration": acceleration,
+            "context": int(command.context),
+            "mass": self._mass if command.context else 0.0,
+            "seq": int(command.seq),
+            "gripper_edge": edge,
+            "safe_stop": safe_stop,
+        }
 
 
 class RobotGateway(Node):
 
     def __init__(self):
-        super().__init__('robot_gateway')
-        self.declare_parameter('plc_host', '10.203.10.20')
-        self.declare_parameter('plc_port', 502)
-        self.declare_parameter('scan_period', 0.01)
-        self.declare_parameter('payload_mass', 5.0)
-        self.declare_parameter('start', HOME)
-        start = np.array(self.get_parameter('start').value, dtype=float)
-        self._core = GatewayCore(start, float(self.get_parameter('payload_mass').value))
-        self._store = TcpStore(self.get_parameter('plc_host').value,
-                               int(self.get_parameter('plc_port').value))
+        super().__init__("robot_gateway")
+        self.declare_parameter("plc_host", "10.203.10.20")
+        self.declare_parameter("plc_port", 502)
+        self.declare_parameter("scan_period", 0.01)
+        self.declare_parameter("payload_mass", 5.0)
+        self.declare_parameter("start", HOME)
+        start = np.array(self.get_parameter("start").value, dtype=float)
+        self._core = GatewayCore(start, float(self.get_parameter("payload_mass").value))
+        self._store = TcpStore(
+            self.get_parameter("plc_host").value, int(self.get_parameter("plc_port").value)
+        )
         self._connected = self._store.connect()
-        self._reference_pub = self.create_publisher(JointReference, '/robot/reference', 100)
-        self._attach_pub = self.create_publisher(Empty, '/gripper/attach', 10)
-        self._detach_pub = self.create_publisher(Empty, '/gripper/detach', 10)
+        self._reference_pub = self.create_publisher(JointReference, "/robot/reference", 100)
+        self._attach_pub = self.create_publisher(Empty, "/gripper/attach", 10)
+        self._detach_pub = self.create_publisher(Empty, "/gripper/detach", 10)
         self._warned = False
-        self.create_timer(self.get_parameter('scan_period').value, self._scan)
+        self.create_timer(self.get_parameter("scan_period").value, self._scan)
         self.get_logger().info(
             f"robot gateway polling the PLC Modbus map at "
-            f"{self.get_parameter('plc_host').value}:{self.get_parameter('plc_port').value}")
+            f"{self.get_parameter('plc_host').value}:{self.get_parameter('plc_port').value}"
+        )
 
     def _scan(self):
         now = self.get_clock().now()
@@ -66,21 +74,21 @@ class RobotGateway(Node):
         except (IOError, OSError) as error:
             if not self._warned:
                 self._warned = True
-                self.get_logger().warn(f'Modbus read failed, holding: {error}')
+                self.get_logger().warn(f"Modbus read failed, holding: {error}")
             return
         self._warned = False
-        if out['gripper_edge'] == 'attach':
+        if out["gripper_edge"] == "attach":
             self._attach_pub.publish(Empty())
-        elif out['gripper_edge'] == 'detach':
+        elif out["gripper_edge"] == "detach":
             self._detach_pub.publish(Empty())
         msg = JointReference()
         msg.header.stamp = now.to_msg()
-        msg.seq = out['seq']
-        msg.position = out['position'].tolist()
-        msg.velocity = out['velocity'].tolist()
-        msg.acceleration = out['acceleration'].tolist()
-        msg.payload_context = out['context']
-        msg.payload_mass = float(out['mass'])
+        msg.seq = out["seq"]
+        msg.position = out["position"].tolist()
+        msg.velocity = out["velocity"].tolist()
+        msg.acceleration = out["acceleration"].tolist()
+        msg.payload_context = out["context"]
+        msg.payload_mass = float(out["mass"])
         self._reference_pub.publish(msg)
 
 

@@ -16,9 +16,9 @@ from ids_experiments.kinematics import IkError, Kinematics, station_targets
 HOME = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope="module")
 def kinematics():
-    path = os.path.join(get_package_share_directory('iiwa_sim'), 'urdf', 'iiwa_sim.urdf.xacro')
+    path = os.path.join(get_package_share_directory("iiwa_sim"), "urdf", "iiwa_sim.urdf.xacro")
     return Kinematics(xacro.process_file(path).toxml())
 
 
@@ -29,8 +29,9 @@ def test_forward_kinematics_matches_the_ids_model_at_home(kinematics):
 
 # Every station pose is reached within 1 mm, tool down.
 def test_station_waypoints_are_reached_with_the_tool_pointing_down(kinematics):
-    targets = (station_targets('a', (-0.5, 0.0), 0.25, 0.10, 0.11)
-               + station_targets('b', (0.0, 0.5), 0.25, 0.10, 0.11))
+    targets = station_targets("a", (-0.5, 0.0), 0.25, 0.10, 0.11) + station_targets(
+        "b", (0.0, 0.5), 0.25, 0.10, 0.11
+    )
     solutions = kinematics.chain(targets, HOME)
     for name, position in targets:
         frame = kinematics.forward(solutions[name])
@@ -40,8 +41,9 @@ def test_station_waypoints_are_reached_with_the_tool_pointing_down(kinematics):
 
 # No wrist flips between poses (repeatable motion).
 def test_seeded_chain_keeps_the_wrist_continuous(kinematics):
-    targets = (station_targets('a', (-0.5, 0.0), 0.25, 0.10, 0.11)
-               + station_targets('b', (0.0, 0.5), 0.25, 0.10, 0.11))
+    targets = station_targets("a", (-0.5, 0.0), 0.25, 0.10, 0.11) + station_targets(
+        "b", (0.0, 0.5), 0.25, 0.10, 0.11
+    )
     solutions = list(kinematics.chain(targets, HOME).values())
     for previous, current in zip(solutions, solutions[1:]):
         assert abs(current[6] - previous[6]) < 0.3

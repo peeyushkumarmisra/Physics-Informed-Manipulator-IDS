@@ -1,30 +1,29 @@
-
 from setuptools import find_packages, setup
 
-package_name = 'ids_experiments'
+package_name = "ids_experiments"
 
 setup(
     name=package_name,
-    version='1.6.0',
-    packages=find_packages(exclude=['test']),
+    version="1.6.0",
+    packages=find_packages(exclude=["test"]),
     data_files=[
-        ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
-        ('share/' + package_name, ['package.xml']),
+        ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
+        ("share/" + package_name, ["package.xml"]),
     ],
-    install_requires=['setuptools'],
+    install_requires=["setuptools"],
     zip_safe=True,
-    maintainer='Piyush Mishra',
-    maintainer_email='im.pkm29@gmail.com',
-    description='PLC-style planner, setpoint MitM implant and scenario schema for the IDS '
-                'experiments.',
-    license='Apache-2.0',
-    tests_require=['pytest'],
+    maintainer="Piyush Mishra",
+    maintainer_email="im.pkm29@gmail.com",
+    description="PLC-style planner, setpoint MitM implant and scenario schema for the IDS "
+    "experiments.",
+    license="Apache-2.0",
+    tests_require=["pytest"],
     entry_points={
-        'console_scripts': [
-            'plc_planner = ids_experiments.plc_planner:main',
-            'mitm = ids_experiments.mitm_node:main',
-            'rogue = ids_experiments.rogue_node:main',
-            'joint_states_spoof = ids_experiments.spoof_node:main',
-        ],
+        "console_scripts": [
+            "plc_planner = ids_experiments.plc_planner:main",
+            "mitm = ids_experiments.mitm_node:main",
+            "rogue = ids_experiments.rogue_node:main",
+            "joint_states_spoof = ids_experiments.spoof_node:main",
+        ]
     },
 )

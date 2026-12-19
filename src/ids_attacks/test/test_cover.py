@@ -26,8 +26,8 @@ def controller_torque(sample_q, sample_v, stamp, t, q, v):
     return KP * (ref_q - q) + KD * (ref_v - v)
 
 
-@pytest.mark.parametrize('kind,magnitude', [('step', 0.02), ('ramp', 0.001), ('sine', 0.01)])
-@pytest.mark.parametrize('dt', [0.0, 0.004, 0.009, 0.08])
+@pytest.mark.parametrize("kind,magnitude", [("step", 0.02), ("ramp", 0.001), ("sine", 0.01)])
+@pytest.mark.parametrize("dt", [0.0, 0.004, 0.009, 0.08])
 def test_cover_reports_the_torque_of_the_trusted_reference(kind, magnitude, dt):
     schedule = AttackSchedule([make_attack(1, kind, (3,), magnitude, 0.0, 10.0, frequency=0.5)])
     cover = TorqueCover()

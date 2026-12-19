@@ -61,7 +61,7 @@ def lowest_quiet_limit(statistic, rules=DetectorRules(), skip=0):
     s = np.asarray(statistic, dtype=float)[skip:]
     n = rules.debounce
     if len(s) < n:
-        raise ValueError('training data shorter than the debounce')
+        raise ValueError("training data shorter than the debounce")
     windows = np.lib.stride_tricks.sliding_window_view(s, n, axis=0)
     return float(windows.min(axis=-1).max()) * (1.0 + 1e-9) + 1e-12
 
@@ -111,7 +111,7 @@ def status_from_alarms(alarm, primary, statistic, limit):
 # and the IDS use them.
 def context_mass(reference, t):
     ref = np.asarray(reference, dtype=float)
-    idx = np.searchsorted(ref[:, 0], t, side='right') - 1
+    idx = np.searchsorted(ref[:, 0], t, side="right") - 1
     out = np.zeros(len(t))
     ok = idx >= 0
     out[ok] = np.where(ref[idx[ok], 2] != 0.0, ref[idx[ok], 3], 0.0)
@@ -121,9 +121,17 @@ def context_mass(reference, t):
 # Uses Pinocchio with the robot URDF and the nominal payload at the tool.
 class MomentumObserver:
 
-    def __init__(self, urdf, gain=5.0, tip_joint='joint_a7', payload_com=(0.0, 0.0, 0.204),
-                 payload_inertia=0.008333, guard=0.3):
+    def __init__(
+        self,
+        urdf,
+        gain=5.0,
+        tip_joint="joint_a7",
+        payload_com=(0.0, 0.0, 0.204),
+        payload_inertia=0.008333,
+        guard=0.3,
+    ):
         import pinocchio as pin
+
         self._pin = pin
         self.model = pin.buildModelFromXML(urdf)
         self.data = self.model.createData()
@@ -139,8 +147,11 @@ class MomentumObserver:
         if mass == self._mass:
             return
         pin = self._pin
-        self.model.inertias[self.tip] = (self.base + pin.Inertia(mass, self.com, self.inertia)
-                                         if mass > 0.0 else self.base.copy())
+        self.model.inertias[self.tip] = (
+            self.base + pin.Inertia(mass, self.com, self.inertia)
+            if mass > 0.0
+            else self.base.copy()
+        )
         self.data = self.model.createData()
         self._mass = mass
 

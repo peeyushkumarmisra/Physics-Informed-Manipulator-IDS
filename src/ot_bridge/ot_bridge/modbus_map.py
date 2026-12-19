@@ -78,14 +78,22 @@ class CellCommand:
     @classmethod
     def from_registers(cls, regs):
         target = np.array([decode_angle(regs[REG_QTARGET + j]) for j in range(DOF)])
-        return cls(seq=regs[REG_SEQ], step=regs[REG_STEP], kind=regs[REG_KIND],
-                   duration_ms=regs[REG_DURATION_MS], context=regs[REG_CONTEXT],
-                   gripper=regs[REG_GRIPPER], passes=regs[REG_PASSES],
-                   finished=regs[REG_FINISHED], q_target=target)
+        return cls(
+            seq=regs[REG_SEQ],
+            step=regs[REG_STEP],
+            kind=regs[REG_KIND],
+            duration_ms=regs[REG_DURATION_MS],
+            context=regs[REG_CONTEXT],
+            gripper=regs[REG_GRIPPER],
+            passes=regs[REG_PASSES],
+            finished=regs[REG_FINISHED],
+            q_target=target,
+        )
 
 
 def poison_registers(regs: List[int], joint_index: int, delta_rad: float):
     out = list(regs)
     out[REG_QTARGET + joint_index] = _clip_u16(
-        max(0, min(0xFFFF, out[REG_QTARGET + joint_index] + int(round(delta_rad * Q_SCALE)))))
+        max(0, min(0xFFFF, out[REG_QTARGET + joint_index] + int(round(delta_rad * Q_SCALE))))
+    )
     return out

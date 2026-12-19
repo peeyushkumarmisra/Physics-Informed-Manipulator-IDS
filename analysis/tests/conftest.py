@@ -42,8 +42,16 @@ def attack_rows(events):
     return np.array(rows, dtype=float).reshape(-1, layout.ATTACK_COLUMNS)
 
 
-def build_export(duration=60.0, dt=0.01, events=(), alarm_spans=(), primary=3, run='run_s1',
-                 seed=0, disturbance_shift=()):
+def build_export(
+    duration=60.0,
+    dt=0.01,
+    events=(),
+    alarm_spans=(),
+    primary=3,
+    run="run_s1",
+    seed=0,
+    disturbance_shift=(),
+):
     rng = np.random.default_rng(seed)
     t = START + np.arange(0.0, duration, dt)
     n = len(t)
@@ -65,13 +73,21 @@ def build_export(duration=60.0, dt=0.01, events=(), alarm_spans=(), primary=3, r
     measurement = np.zeros((n, layout.MEASUREMENT_COLUMNS))
     measurement[:, 0] = t + 0.001
     return {
-        'run': np.array(run), 'start': np.array(START), 'v2_t': t, 'v2': v2,
-        'thesis_t': t, 'thesis': thesis, 'reference': reference, 'measurement': measurement,
-        'measurement_raw': np.zeros((0, layout.MEASUREMENT_COLUMNS)),
-        'gripper': np.zeros((0, 2)), 'attack': attack_rows(events),
-        'friction_truth': np.zeros((0, layout.FRICTION_TRUTH_COLUMNS)),
-        'limits': np.array([1.0, 1.0, 1.0, np.nan]), 'summary': np.array('{}'),
-        'scenario': np.array(json.dumps({})),
+        "run": np.array(run),
+        "start": np.array(START),
+        "v2_t": t,
+        "v2": v2,
+        "thesis_t": t,
+        "thesis": thesis,
+        "reference": reference,
+        "measurement": measurement,
+        "measurement_raw": np.zeros((0, layout.MEASUREMENT_COLUMNS)),
+        "gripper": np.zeros((0, 2)),
+        "attack": attack_rows(events),
+        "friction_truth": np.zeros((0, layout.FRICTION_TRUTH_COLUMNS)),
+        "limits": np.array([1.0, 1.0, 1.0, np.nan]),
+        "summary": np.array("{}"),
+        "scenario": np.array(json.dumps({})),
     }
 
 

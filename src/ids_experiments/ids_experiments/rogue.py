@@ -1,8 +1,8 @@
 import numpy as np
 
-MARK = 'rogue'
+MARK = "rogue"
 HOME = (0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0)
-JOINT_NAMES = tuple(f'joint_a{i}' for i in range(1, 8))
+JOINT_NAMES = tuple(f"joint_a{i}" for i in range(1, 8))
 
 
 def stamp_of(msg):

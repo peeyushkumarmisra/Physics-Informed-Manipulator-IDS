@@ -75,15 +75,20 @@ def events_from_truth(attack, start=0.0):
     current = None
     for t, active, event_id, bits, magnitude, kind in rows:
         if current is not None and (active < 0.5 or int(event_id) != current[0]):
-            events.append(Event(current[0], current[1], current[2], current[3], current[4],
-                                t - start))
+            events.append(
+                Event(current[0], current[1], current[2], current[3], current[4], t - start)
+            )
             current = None
         if active > 0.5 and current is None:
-            current = (int(event_id), layout.kind_name(kind), layout.joints_of(bits),
-                       float(magnitude), t - start)
+            current = (
+                int(event_id),
+                layout.kind_name(kind),
+                layout.joints_of(bits),
+                float(magnitude),
+                t - start,
+            )
     if current is not None:
-        events.append(Event(current[0], current[1], current[2], current[3], current[4],
-                            math.inf))
+        events.append(Event(current[0], current[1], current[2], current[3], current[4], math.inf))
     return events
 
 
@@ -97,8 +102,9 @@ def episodes(t, alarm, primary):
     starts = np.nonzero(edges == 1)[0]
     ends = np.nonzero(edges == -1)[0] - 1
     step = float(np.median(np.diff(t))) if len(t) > 1 else 0.01
-    return [Episode(float(t[s]), float(t[e]) + step, int(primary[s]))
-            for s, e in zip(starts, ends)]
+    return [
+        Episode(float(t[s]), float(t[e]) + step, int(primary[s])) for s, e in zip(starts, ends)
+    ]
 
 
 def _in_windows(x, windows):
@@ -140,12 +146,22 @@ def evaluate_instance(name, t, status, events, warmup=3.99, grace=1.0, tail=30.0
         hit = [e for e in eps if ev.start <= e.start <= ev_end + grace]
         if hit:
             p = hit[0].primary
-            result.events.append(EventResult(ev, True, hit[0].start - ev.start, p in ev.joints,
-                                             False, p, bool(hit[0].start < ev_end)))
+            result.events.append(
+                EventResult(
+                    ev,
+                    True,
+                    hit[0].start - ev.start,
+                    p in ev.joints,
+                    False,
+                    p,
+                    bool(hit[0].start < ev_end),
+                )
+            )
         else:
             result.events.append(EventResult(ev, False, math.nan, False, False, -1))
-    result.false_alarms = [e for e in eps if e.start >= result.detection_start
-                           and not _in_windows(e.start, excluded)]
+    result.false_alarms = [
+        e for e in eps if e.start >= result.detection_start and not _in_windows(e.start, excluded)
+    ]
     observed = max(0.0, end - result.detection_start)
     observed -= _overlap(result.detection_start, end, excluded)
     result.observed_hours = observed / 3600.0
@@ -157,21 +173,25 @@ def per_joint_table(results):
     groups = {}
     for run, r in results:
         for e in r.events:
-            key = (r.instance, e.event.kind, layout.joint_label(e.event.joints),
-                   e.event.magnitude)
+            key = (r.instance, e.event.kind, layout.joint_label(e.event.joints), e.event.magnitude)
             groups.setdefault(key, []).append(e)
     rows = []
     for (instance, kind, joints, magnitude), items in sorted(groups.items()):
         lat = [e.latency for e in items if e.detected]
-        rows.append({
-            'instance': instance, 'kind': kind, 'joints': joints, 'magnitude': magnitude,
-            'events': len(items),
-            'detected': sum(e.detected for e in items),
-            'before_end': sum(e.before_end for e in items),
-            'attributed': sum(e.attributed for e in items),
-            'median_latency': float(np.median(lat)) if lat else math.nan,
-            'max_latency': float(np.max(lat)) if lat else math.nan,
-        })
+        rows.append(
+            {
+                "instance": instance,
+                "kind": kind,
+                "joints": joints,
+                "magnitude": magnitude,
+                "events": len(items),
+                "detected": sum(e.detected for e in items),
+                "before_end": sum(e.before_end for e in items),
+                "attributed": sum(e.attributed for e in items),
+                "median_latency": float(np.median(lat)) if lat else math.nan,
+                "max_latency": float(np.max(lat)) if lat else math.nan,
+            }
+        )
     return rows
 
 
@@ -184,7 +204,13 @@ def false_alarm_table(results):
         p[1] += r.observed_hours
         p[2] += r.alarm_windows
         p[3] += r.armed_windows
-    return [{'instance': k, 'false_alarms': v[0], 'hours': v[1],
-             'per_hour': v[0] / v[1] if v[1] > 0 else math.nan,
-             'alarm_fraction': v[2] / v[3] if v[3] else math.nan}
-            for k, v in sorted(pooled.items())]
+    return [
+        {
+            "instance": k,
+            "false_alarms": v[0],
+            "hours": v[1],
+            "per_hour": v[0] / v[1] if v[1] > 0 else math.nan,
+            "alarm_fraction": v[2] / v[3] if v[3] else math.nan,
+        }
+        for k, v in sorted(pooled.items())
+    ]

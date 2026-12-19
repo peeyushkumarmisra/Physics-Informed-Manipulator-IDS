@@ -5,11 +5,13 @@ import yaml
 
 
 def security_context(env=os.environ):
-    enabled = env.get('ROS_SECURITY_ENABLE', '').lower() == 'true'
-    return {'security_enabled': enabled,
-            'strategy': env.get('ROS_SECURITY_STRATEGY', '') if enabled else '',
-            'enclave': env.get('ROS_SECURITY_ENCLAVE_OVERRIDE', '') if enabled else '',
-            'domain': int(env.get('ROS_DOMAIN_ID', '0') or 0)}
+    enabled = env.get("ROS_SECURITY_ENABLE", "").lower() == "true"
+    return {
+        "security_enabled": enabled,
+        "strategy": env.get("ROS_SECURITY_STRATEGY", "") if enabled else "",
+        "enclave": env.get("ROS_SECURITY_ENCLAVE_OVERRIDE", "") if enabled else "",
+        "domain": int(env.get("ROS_DOMAIN_ID", "0") or 0),
+    }
 
 
 class NodeReport:
@@ -31,15 +33,20 @@ class NodeReport:
 
     def observe(self, key, value):
         value = int(value)
-        seen = self.matched.setdefault(key, {'max': value, 'last': value})
-        seen['max'] = max(seen['max'], value)
-        seen['last'] = value
+        seen = self.matched.setdefault(key, {"max": value, "last": value})
+        seen["max"] = max(seen["max"], value)
+        seen["last"] = value
 
     def snapshot(self, final=False):
-        return {'role': self.role, 'final': final, **self._security,
-                'elapsed_s': round(self._clock() - self._started, 3), **self.info,
-                'counts': dict(sorted(self.counts.items())),
-                'matched': {k: dict(v) for k, v in sorted(self.matched.items())}}
+        return {
+            "role": self.role,
+            "final": final,
+            **self._security,
+            "elapsed_s": round(self._clock() - self._started, 3),
+            **self.info,
+            "counts": dict(sorted(self.counts.items())),
+            "matched": {k: dict(v) for k, v in sorted(self.matched.items())},
+        }
 
     def maybe_write(self):
         if self._clock() >= self._next:
@@ -53,8 +60,8 @@ class NodeReport:
         directory = os.path.dirname(self.path)
         if directory:
             os.makedirs(directory, exist_ok=True)
-        tmp = f'{self.path}.tmp'
-        with open(tmp, 'w') as f:
+        tmp = f"{self.path}.tmp"
+        with open(tmp, "w") as f:
             yaml.safe_dump(data, f, sort_keys=False)
         os.replace(tmp, self.path)
         return data

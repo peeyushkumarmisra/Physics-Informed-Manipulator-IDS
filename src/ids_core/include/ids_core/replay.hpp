@@ -26,12 +26,12 @@ namespace ids_core {
 
 // A row-major matrix of doubles: the in-memory form of a 2-D float64 .npy file.
 struct Array2 {
-  std::size_t rows = 0;
-  std::size_t cols = 0;
-  std::vector<double> data;
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    std::vector<double> data;
 
-  double at(std::size_t r, std::size_t c) const { return data[r * cols + c]; }
-  const double* row(std::size_t r) const { return data.data() + r * cols; }
+    double at(std::size_t r, std::size_t c) const { return data[r * cols + c]; }
+    const double* row(std::size_t r) const { return data.data() + r * cols; }
 };
 
 // Only 2-D little-endian float64 arrays in C order are accepted; anything else is an error,
@@ -53,20 +53,20 @@ void appendMeasurement(Array2& array, const Measurement& measurement);
 //         Without a calibration the replay calibrates for calibration_duration seconds and
 //         stops; with one it arms and detects.
 struct ReplayOptions {
-  double warmup = 2.0;
-  double calibration_duration = 120.0;
-  const Calibration* calibration = nullptr;
+    double warmup = 2.0;
+    double calibration_duration = 120.0;
+    const Calibration* calibration = nullptr;
 };
 
 // The fingerprint (model plus settings) must match a calibration before it can be used to arm,
 // exactly as live.
 struct ReplayResult {
-  Array2 windows;
-  bool calibrated = false;
-  Calibration calibration;
-  std::string fingerprint;
-  long alarm_windows = 0;
-  int onsets = 0;
+    Array2 windows;
+    bool calibrated = false;
+    Calibration calibration;
+    std::string fingerprint;
+    long alarm_windows = 0;
+    int onsets = 0;
 };
 
 // Throws if an array has the wrong number of columns or if a calibrating replay ends before its

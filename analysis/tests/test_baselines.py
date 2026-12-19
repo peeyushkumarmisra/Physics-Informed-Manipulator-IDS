@@ -99,7 +99,7 @@ def test_measurement_arrays():
 
 
 def _simulate(external, duration=4.0, sample=0.01, substeps=50):
-    pin = pytest.importorskip('pinocchio')
+    pin = pytest.importorskip("pinocchio")
     model = pin.buildModelFromXML(URDF)
     data = model.createData()
     q = np.array([0.3, -0.4])
@@ -110,8 +110,7 @@ def _simulate(external, duration=4.0, sample=0.01, substeps=50):
     for k in range(steps):
         tt = k * sample
         target = np.array([0.3 + 0.4 * np.sin(tt), -0.4 + 0.3 * np.sin(1.7 * tt)])
-        tau = (pin.computeGeneralizedGravity(model, data, q) + 10.0 * (target - q)
-               - 1.0 * v)
+        tau = pin.computeGeneralizedGravity(model, data, q) + 10.0 * (target - q) - 1.0 * v
         out[k] = q, v, tau
         for _ in range(substeps):
             a = pin.aba(model, data, q, v, tau + external(tt))
@@ -121,19 +120,19 @@ def _simulate(external, duration=4.0, sample=0.01, substeps=50):
 
 
 def test_momentum_observer_tracks_external_torque():
-    pytest.importorskip('pinocchio')
+    pytest.importorskip("pinocchio")
     ext = np.array([0.0, 1.5])
     t, sim = _simulate(lambda tt: ext if tt >= 1.5 else np.zeros(2))
-    obs = baselines.MomentumObserver(URDF, gain=5.0, tip_joint='j2')
+    obs = baselines.MomentumObserver(URDF, gain=5.0, tip_joint="j2")
     r = obs.residual(t, sim[:, 0], sim[:, 1], sim[:, 2], np.zeros(len(t)))
     assert np.abs(r[(t > 0.5) & (t < 1.5)]).max() < 0.1
     assert np.allclose(r[t > 3.0].mean(axis=0), ext, atol=0.1)
 
 
 def test_momentum_observer_resets_after_payload_change():
-    pytest.importorskip('pinocchio')
+    pytest.importorskip("pinocchio")
     t, sim = _simulate(lambda tt: np.zeros(2), duration=1.0)
     mass = np.where(t >= 0.5, 1.0, 0.0)
-    obs = baselines.MomentumObserver(URDF, gain=50.0, tip_joint='j2', guard=0.1)
+    obs = baselines.MomentumObserver(URDF, gain=50.0, tip_joint="j2", guard=0.1)
     r = obs.residual(t, sim[:, 0], sim[:, 1], sim[:, 2], mass)
     assert np.all(r[(t >= 0.5) & (t < 0.6)] == 0.0)

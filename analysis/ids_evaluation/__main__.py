@@ -30,7 +30,9 @@ def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if not args or args[0] not in COMMANDS:
         names = ", ".join(COMMANDS)
-        sys.stderr.write(f"usage: python3 -m ids_evaluation <command> [options]; commands: {names}\n")
+        sys.stderr.write(
+            f"usage: python3 -m ids_evaluation <command> [options]; commands: {names}\n"
+        )
         return 2
     return COMMANDS[args[0]](args[1:])
 

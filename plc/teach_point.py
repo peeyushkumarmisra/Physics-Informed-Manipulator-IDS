@@ -6,13 +6,20 @@ import numpy as np
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'src', 'ot_bridge'))
-sys.path.insert(0, os.path.join(HERE, '..', 'src', 'ids_experiments'))
-sys.path.insert(0, os.path.join(HERE, '..', 'src', 'ids_attacks'))
+sys.path.insert(0, os.path.join(HERE, "..", "src", "ot_bridge"))
+sys.path.insert(0, os.path.join(HERE, "..", "src", "ids_experiments"))
+sys.path.insert(0, os.path.join(HERE, "..", "src", "ids_attacks"))
 
 from ids_experiments.sequencer import Command, Dwell, Move, SetContext  # noqa: E402
-from ot_bridge.modbus_map import (CellCommand, decode_angle, DOF, encode_angle,  # noqa: E402
-                                  KIND_DWELL, KIND_IDLE, KIND_MOVE)
+from ot_bridge.modbus_map import (
+    CellCommand,
+    decode_angle,
+    DOF,
+    encode_angle,  # noqa: E402
+    KIND_DWELL,
+    KIND_IDLE,
+    KIND_MOVE,
+)
 
 ATTACH, DETACH, SEAT = 1, 2, 3
 
@@ -32,25 +39,32 @@ def serialize_program(start, program):
 
     steps = []
     for step in program:
-        row = {'kind': KIND_IDLE, 'teach': -1, 'duration_ms': 0, 'context': -1, 'gripper': 0}
+        row = {"kind": KIND_IDLE, "teach": -1, "duration_ms": 0, "context": -1, "gripper": 0}
         if isinstance(step, Move):
-            row.update(kind=KIND_MOVE, teach=teach_index(step.target),
-                       duration_ms=int(round(step.duration * 1000.0)))
+            row.update(
+                kind=KIND_MOVE,
+                teach=teach_index(step.target),
+                duration_ms=int(round(step.duration * 1000.0)),
+            )
         elif isinstance(step, Dwell):
             row.update(kind=KIND_DWELL, duration_ms=int(round(step.duration * 1000.0)))
         elif isinstance(step, SetContext):
-            row['context'] = int(step.context)
+            row["context"] = int(step.context)
         elif isinstance(step, Command):
-            row['gripper'] = {'attach': ATTACH, 'detach': DETACH, 'release': DETACH,
-                              'seat': SEAT}.get(step.name, 0)
+            row["gripper"] = {
+                "attach": ATTACH,
+                "detach": DETACH,
+                "release": DETACH,
+                "seat": SEAT,
+            }.get(step.name, 0)
         steps.append(row)
-    return {'start': counts(start), 'teach': teach, 'steps': steps}
+    return {"start": counts(start), "teach": teach, "steps": steps}
 
 
 def simulate(serialized, scan_period=0.01, passes=1):
-    start = np.array([decode_angle(r) for r in serialized['start']], dtype=float)
-    teach = [np.array([decode_angle(r) for r in t], dtype=float) for t in serialized['teach']]
-    steps = serialized['steps']
+    start = np.array([decode_angle(r) for r in serialized["start"]], dtype=float)
+    teach = [np.array([decode_angle(r) for r in t], dtype=float) for t in serialized["teach"]]
+    steps = serialized["steps"]
     hold = start.copy()
     clock = 0.0
     index = 0
@@ -69,27 +83,36 @@ def simulate(serialized, scan_period=0.01, passes=1):
         duration_ms = 0
         if started is None:
             started = clock
-            if step['gripper'] == ATTACH:
+            if step["gripper"] == ATTACH:
                 gripper = 1
-            elif step['gripper'] == DETACH:
+            elif step["gripper"] == DETACH:
                 gripper = 0
-            if step['context'] >= 0:
-                context = step['context']
+            if step["context"] >= 0:
+                context = step["context"]
         elapsed = clock - started
         done = True
-        if step['kind'] == KIND_MOVE:
+        if step["kind"] == KIND_MOVE:
             kind = KIND_MOVE
-            target = teach[step['teach']]
-            duration_ms = step['duration_ms']
-            done = elapsed >= step['duration_ms'] / 1000.0 - 1e-9
+            target = teach[step["teach"]]
+            duration_ms = step["duration_ms"]
+            done = elapsed >= step["duration_ms"] / 1000.0 - 1e-9
             if done:
                 hold = target.copy()
-        elif step['kind'] == KIND_DWELL:
+        elif step["kind"] == KIND_DWELL:
             kind = KIND_DWELL
-            done = elapsed >= step['duration_ms'] / 1000.0 - 1e-9
+            done = elapsed >= step["duration_ms"] / 1000.0 - 1e-9
         seq += 1
-        stream.append(CellCommand(seq=seq, step=index, kind=kind, duration_ms=duration_ms,
-                                  context=context, gripper=gripper, q_target=target.copy()))
+        stream.append(
+            CellCommand(
+                seq=seq,
+                step=index,
+                kind=kind,
+                duration_ms=duration_ms,
+                context=context,
+                gripper=gripper,
+                q_target=target.copy(),
+            )
+        )
         if done:
             started = None
             index += 1
@@ -102,20 +125,22 @@ def simulate(serialized, scan_period=0.01, passes=1):
 
 
 def render_st(serialized):
-    teach = serialized['teach']
-    steps = serialized['steps']
-    start = serialized['start']
+    teach = serialized["teach"]
+    steps = serialized["steps"]
+    start = serialized["start"]
     nt, ns = len(teach), len(steps)
     init = []
     for i, row in enumerate(teach):
-        init += [f'      teach[{i},{j}] := {value};' for j, value in enumerate(row)]
+        init += [f"      teach[{i},{j}] := {value};" for j, value in enumerate(row)]
     for j, value in enumerate(start):
-        init.append(f'      hold[{j}] := {value};')
+        init.append(f"      hold[{j}] := {value};")
     for i, step in enumerate(steps):
-        init.append(f"      prog_kind[{i}] := {step['kind']}; prog_teach[{i}] := "
-                    f"{step['teach']}; prog_ms[{i}] := {step['duration_ms']}; prog_ctx[{i}] := "
-                    f"{step['context']}; prog_grip[{i}] := {step['gripper']};")
-    init_block = '\n'.join(init)
+        init.append(
+            f"      prog_kind[{i}] := {step['kind']}; prog_teach[{i}] := "
+            f"{step['teach']}; prog_ms[{i}] := {step['duration_ms']}; prog_ctx[{i}] := "
+            f"{step['context']}; prog_grip[{i}] := {step['gripper']};"
+        )
+    init_block = "\n".join(init)
     return f"""PROGRAM cell_sequencer
   VAR
     initialized : BOOL := FALSE;
@@ -241,52 +266,85 @@ END_CONFIGURATION
 """
 
 
-def build_from_urdf(urdf_path, start, source, destination, hover, grab, drop, places,
-                    payload_mass, travel_time, approach_time, dwell):
+def build_from_urdf(
+    urdf_path,
+    start,
+    source,
+    destination,
+    hover,
+    grab,
+    drop,
+    places,
+    payload_mass,
+    travel_time,
+    approach_time,
+    dwell,
+):
     from ot_bridge.soft_plc import build_program, stations_from_urdf
+
     with open(urdf_path) as f:
         urdf = f.read()
     stations = stations_from_urdf(urdf, start, source, destination, hover, grab, drop)
-    program = build_program(start, stations, payload_mass, travel_time, approach_time, dwell,
-                            places)
-    teach_yaml = {'start': list(map(float, start)), 'payload_mass': payload_mass,
-                  'places': [list(p) for p in places] if places else None,
-                  'stations': {s: {k: list(map(float, stations[s][k]))
-                                   for k in ('hover', 'grab', 'drop')} for s in ('a', 'b')}}
+    program = build_program(
+        start, stations, payload_mass, travel_time, approach_time, dwell, places
+    )
+    teach_yaml = {
+        "start": list(map(float, start)),
+        "payload_mass": payload_mass,
+        "places": [list(p) for p in places] if places else None,
+        "stations": {
+            s: {k: list(map(float, stations[s][k])) for k in ("hover", "grab", "drop")}
+            for s in ("a", "b")
+        },
+    }
     return program, teach_yaml
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description='Offline teach-point generator: solve IK once and emit the PLC teach/program '
-                    'tables (ST) and a soft-PLC teach YAML.')
-    parser.add_argument('--urdf', required=True)
-    parser.add_argument('--out-st', default=os.path.join(HERE, 'cell.st'))
-    parser.add_argument('--out-yaml', default=os.path.join(HERE, 'teach.yaml'))
-    parser.add_argument('--source', type=float, nargs=2, default=[-0.5, 0.0])
-    parser.add_argument('--destination', type=float, nargs=2, default=[0.0, 0.5])
-    parser.add_argument('--hover', type=float, default=0.25)
-    parser.add_argument('--grab', type=float, default=0.10)
-    parser.add_argument('--drop', type=float, default=0.11)
-    parser.add_argument('--payload-mass', type=float, default=5.0)
-    parser.add_argument('--travel-time', type=float, default=4.0)
-    parser.add_argument('--approach-time', type=float, default=2.0)
-    parser.add_argument('--dwell', type=float, default=0.5)
+        description="Offline teach-point generator: solve IK once and emit the PLC teach/program "
+        "tables (ST) and a soft-PLC teach YAML."
+    )
+    parser.add_argument("--urdf", required=True)
+    parser.add_argument("--out-st", default=os.path.join(HERE, "cell.st"))
+    parser.add_argument("--out-yaml", default=os.path.join(HERE, "teach.yaml"))
+    parser.add_argument("--source", type=float, nargs=2, default=[-0.5, 0.0])
+    parser.add_argument("--destination", type=float, nargs=2, default=[0.0, 0.5])
+    parser.add_argument("--hover", type=float, default=0.25)
+    parser.add_argument("--grab", type=float, default=0.10)
+    parser.add_argument("--drop", type=float, default=0.11)
+    parser.add_argument("--payload-mass", type=float, default=5.0)
+    parser.add_argument("--travel-time", type=float, default=4.0)
+    parser.add_argument("--approach-time", type=float, default=2.0)
+    parser.add_argument("--dwell", type=float, default=0.5)
     args = parser.parse_args(argv)
     start = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
     places = (tuple(args.destination), tuple(args.source))
     program, teach_yaml = build_from_urdf(
-        args.urdf, start, args.source, args.destination, args.hover, args.grab, args.drop,
-        places, args.payload_mass, args.travel_time, args.approach_time, args.dwell)
+        args.urdf,
+        start,
+        args.source,
+        args.destination,
+        args.hover,
+        args.grab,
+        args.drop,
+        places,
+        args.payload_mass,
+        args.travel_time,
+        args.approach_time,
+        args.dwell,
+    )
     serialized = serialize_program(start, program)
-    with open(args.out_st, 'w') as f:
+    with open(args.out_st, "w") as f:
         f.write(render_st(serialized))
-    with open(args.out_yaml, 'w') as f:
+    with open(args.out_yaml, "w") as f:
         yaml.safe_dump(teach_yaml, f, sort_keys=False)
-    print(f'{len(serialized["teach"])} teach points, {len(serialized["steps"])} program steps '
-          f'-> {args.out_st}, {args.out_yaml}')
+    print(
+        f'{len(serialized["teach"])} teach points, {len(serialized["steps"])} program steps '
+        f"-> {args.out_st}, {args.out_yaml}"
+    )
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

@@ -1,14 +1,11 @@
-# =============================================================================
-#  .clang-format - C++ formatting rules
-# -----------------------------------------------------------------------------
-#  One shared C++ style for every package (Google style, 100 columns, 2-space indent).
-#  Why it matters: the IDS, the controller and the simulation plugin are read side by
-#  side when a detection result is questioned; one style keeps reviews about logic,
-#  not layout. Run `clang-format -i <file>` before committing C++.
-# =============================================================================
-
-BasedOnStyle: Google
-ColumnLimit: 100
-IndentWidth: 2
-DerivePointerAlignment: false
-PointerAlignment: Left
+# .clang-format: one C++ style for every package (Google base, 4-space indent, 100 columns).
+# --- Baseline ---
+BasedOnStyle: Google # :ST:
+IndentWidth: 4 # :ST:
+ColumnLimit: 100 # :ST:
+# --- Project additions ---
+# keep the pointer style the code already uses: `double* x`
+DerivePointerAlignment: false # :SP:
+PointerAlignment: Left # :SP:
+# access labels sit half an indent in, as in Google style
+AccessModifierOffset: -2 # :SP:

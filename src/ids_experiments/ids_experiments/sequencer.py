@@ -22,14 +22,14 @@ from ids_experiments.trajectory import quintic
 class Move:
     target: tuple
     duration: float
-    label: str = ''
+    label: str = ""
 
 
 @dataclass(frozen=True)
 # Hold still for a while.
 class Dwell:
     duration: float
-    label: str = ''
+    label: str = ""
 
 
 @dataclass(frozen=True)
@@ -37,14 +37,14 @@ class Dwell:
 class SetContext:
     context: int
     mass: float
-    label: str = ''
+    label: str = ""
 
 
 @dataclass(frozen=True)
 # A discrete action for the cell: attach, detach or seat.
 class Command:
     name: str
-    label: str = ''
+    label: str = ""
     args: tuple = ()
 
 
@@ -90,7 +90,7 @@ class Sequencer:
         zero = np.zeros_like(self._hold)
         position, velocity, acceleration = self._hold.copy(), zero.copy(), zero.copy()
         commands = []
-        label = ''
+        label = ""
         index = self._index
         if not self._finished:
             step = self._program[self._index]
@@ -106,8 +106,9 @@ class Sequencer:
             elapsed = t - self._started_at
             done = True
             if isinstance(step, Move):
-                position, velocity, acceleration = quintic(self._from, step.target,
-                                                           step.duration, elapsed)
+                position, velocity, acceleration = quintic(
+                    self._from, step.target, step.duration, elapsed
+                )
                 done = elapsed >= step.duration - 1e-9
                 if done:
                     self._hold = np.asarray(step.target, dtype=float).copy()
@@ -115,8 +116,17 @@ class Sequencer:
                 done = elapsed >= step.duration - 1e-9
             if done:
                 self._advance()
-        return ScanOutput(position, velocity, acceleration, self._context, self._mass, commands,
-                          index, label, self._finished)
+        return ScanOutput(
+            position,
+            velocity,
+            acceleration,
+            self._context,
+            self._mass,
+            commands,
+            index,
+            label,
+            self._finished,
+        )
 
     def _advance(self):
         self._started_at = None
@@ -132,29 +142,30 @@ class Sequencer:
 # Handover order: settle -> payload on -> attach -> lift, and payload off -> detach.
 def transfer_program(source, destination, mass, travel_time, approach_time, dwell, place=None):
     program = [
-        Move(tuple(source['hover']), travel_time, 'to source hover'),
-        Move(tuple(source['grab']), approach_time, 'descend to grab'),
+        Move(tuple(source["hover"]), travel_time, "to source hover"),
+        Move(tuple(source["grab"]), approach_time, "descend to grab"),
         # Settle BEFORE the context changes, so the lift falls inside the 0.3 s guard.
-        Dwell(dwell, 'settle at grab'),
-        SetContext(1, mass, 'payload on'),
-        Command('attach', 'attach'),
-        Move(tuple(source['hover']), approach_time, 'lift'),
-        Move(tuple(destination['hover']), travel_time, 'transfer'),
-        Move(tuple(destination['drop']), approach_time, 'lower'),
-        SetContext(0, 0.0, 'payload off'),
-        Command('detach', 'release'),
-        Dwell(dwell, 'settle release'),
+        Dwell(dwell, "settle at grab"),
+        SetContext(1, mass, "payload on"),
+        Command("attach", "attach"),
+        Move(tuple(source["hover"]), approach_time, "lift"),
+        Move(tuple(destination["hover"]), travel_time, "transfer"),
+        Move(tuple(destination["drop"]), approach_time, "lower"),
+        SetContext(0, 0.0, "payload off"),
+        Command("detach", "release"),
+        Dwell(dwell, "settle release"),
     ]
     if place is not None:
         # Put the part back exactly on its pad, as a locating nest would (B23: without it
         # the part drifts a little on every drop).
-        program.append(Command('seat', 'seat part', tuple(place)))
-    program.append(Move(tuple(destination['hover']), approach_time, 'retreat'))
+        program.append(Command("seat", "seat part", tuple(place)))
+    program.append(Move(tuple(destination["hover"]), approach_time, "retreat"))
     return program
 
 
 # One cycle = A -> B and B -> A.
 def shuttle_program(a, b, mass, travel_time, approach_time, dwell, places=None):
     to_b, to_a = places if places is not None else (None, None)
-    return (transfer_program(a, b, mass, travel_time, approach_time, dwell, to_b)
-            + transfer_program(b, a, mass, travel_time, approach_time, dwell, to_a))
+    return transfer_program(
+        a, b, mass, travel_time, approach_time, dwell, to_b
+    ) + transfer_program(b, a, mass, travel_time, approach_time, dwell, to_a)

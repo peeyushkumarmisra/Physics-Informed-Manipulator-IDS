@@ -30,9 +30,9 @@ using Mat21x14 = Eigen::Matrix<double, kStates, kMeas>;
 
 // Estimator state: where the arm is, how fast it moves, and how much friction each joint has.
 struct State {
-  Vec7 q = Vec7::Zero();
-  Vec7 v = Vec7::Zero();
-  Vec7 b = Vec7::Zero();
+    Vec7 q = Vec7::Zero();
+    Vec7 v = Vec7::Zero();
+    Vec7 b = Vec7::Zero();
 };
 
 }  // namespace ids_core

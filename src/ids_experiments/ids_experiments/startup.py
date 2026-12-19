@@ -6,6 +6,7 @@
 #  reports "detached", then waits a settle time before the program may start.
 # =============================================================================
 
+
 class StartupGate:
 
     def __init__(self, settle_time, detach_period=0.1, wait_for_gripper=True):
@@ -25,7 +26,7 @@ class StartupGate:
             return False, False
         publish = False
         if not self._detached:
-            if gripper_state == 'detached':
+            if gripper_state == "detached":
                 self._detached = True
             elif self._next_detach is None or t >= self._next_detach - 1e-9:
                 self._next_detach = t + self._detach_period

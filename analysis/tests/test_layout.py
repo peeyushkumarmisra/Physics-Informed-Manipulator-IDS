@@ -12,16 +12,16 @@ def test_mask_round_trip():
     bits = layout.mask_bits([False, True, False, True, False, False, True])
     assert bits == 0b1001010
     assert layout.joints_of(bits) == (1, 3, 6)
-    assert layout.joint_label((1, 3)) == 'a2+a4'
-    assert layout.joint_label(()) == '-'
+    assert layout.joint_label((1, 3)) == "a2+a4"
+    assert layout.joint_label(()) == "-"
 
 
 def test_kind_index_and_name():
     for i, kind in enumerate(layout.KINDS):
         assert layout.kind_index(kind) == i
         assert layout.kind_name(i) == kind
-    assert layout.kind_index('bogus') == -1.0
-    assert layout.kind_name(-1) == 'unknown'
+    assert layout.kind_index("bogus") == -1.0
+    assert layout.kind_name(-1) == "unknown"
 
 
 def test_status_from_replay_maps_columns():

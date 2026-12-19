@@ -19,19 +19,19 @@ namespace ids_core {
 
 // Contents of ids_v2.yaml / ids_thesis.yaml (see saveCalibration).
 struct Calibration {
-  std::string fingerprint;
-  double duration_s = 0.0;
-  long samples = 0;
-  Vec7 physics_mean = Vec7::Zero();
-  Vec7 physics_std = Vec7::Ones();
-  Vec7 command_mean = Vec7::Zero();
-  Vec7 command_std = Vec7::Ones();
-  Vec7 physics_scale = Vec7::Ones();
-  Vec7 slow_scale = Vec7::Ones();
-  Vec7 command_scale = Vec7::Ones();
-  Vec7 friction_initial = Vec7::Zero();
-  double limit = 4.0;
-  double slow_limit = 4.0;
+    std::string fingerprint;
+    double duration_s = 0.0;
+    long samples = 0;
+    Vec7 physics_mean = Vec7::Zero();
+    Vec7 physics_std = Vec7::Ones();
+    Vec7 command_mean = Vec7::Zero();
+    Vec7 command_std = Vec7::Ones();
+    Vec7 physics_scale = Vec7::Ones();
+    Vec7 slow_scale = Vec7::Ones();
+    Vec7 command_scale = Vec7::Ones();
+    Vec7 friction_initial = Vec7::Zero();
+    double limit = 4.0;
+    double slow_limit = 4.0;
 };
 
 // Text describing the parsed robot model (joints, axes, placements, inertias, limits).
@@ -45,16 +45,16 @@ Calibration loadCalibration(const std::string& path);
 
 // Collects standardised disturbances during the calibration run.
 class CalibrationRecorder {
- public:
-  void clear();
-  void add(const Vec7& physics, const Vec7* command);
-  long samples() const { return static_cast<long>(physics_.size()); }
-  Calibration finalize(const IdsConfig& config, const std::string& fingerprint,
-                       const Vec7& friction, double duration_s) const;
+  public:
+    void clear();
+    void add(const Vec7& physics, const Vec7* command);
+    long samples() const { return static_cast<long>(physics_.size()); }
+    Calibration finalize(const IdsConfig& config, const std::string& fingerprint,
+                         const Vec7& friction, double duration_s) const;
 
- private:
-  std::vector<Vec7> physics_;
-  std::vector<Vec7> command_;
+  private:
+    std::vector<Vec7> physics_;
+    std::vector<Vec7> command_;
 };
 
 }  // namespace ids_core

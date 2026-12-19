@@ -23,42 +23,51 @@ def truth_message(header, truth):
 class RogueInjector(Node):
 
     def __init__(self, clock=None):
-        super().__init__('rogue')
-        self.declare_parameter('scenario_file', '')
-        self.declare_parameter('listen_topic', '/plc/reference')
-        self.declare_parameter('target_topic', '/plc/reference')
-        self.declare_parameter('truth_topic', '/attack/truth')
-        self.declare_parameter('rate', 100.0)
-        self.declare_parameter('blind', True)
-        self.declare_parameter('blind_after', 1.0)
-        self.declare_parameter('home', list(HOME))
-        self.declare_parameter('report_file', '')
-        path = self.get_parameter('scenario_file').value
+        super().__init__("rogue")
+        self.declare_parameter("scenario_file", "")
+        self.declare_parameter("listen_topic", "/plc/reference")
+        self.declare_parameter("target_topic", "/plc/reference")
+        self.declare_parameter("truth_topic", "/attack/truth")
+        self.declare_parameter("rate", 100.0)
+        self.declare_parameter("blind", True)
+        self.declare_parameter("blind_after", 1.0)
+        self.declare_parameter("home", list(HOME))
+        self.declare_parameter("report_file", "")
+        path = self.get_parameter("scenario_file").value
         scenario = load_scenario(path) if path else None
         attacks = scenario.attacks if scenario else ()
         self._schedule = AttackSchedule(attacks)
-        self._blind_q = blind_position(self.get_parameter('home').value, attacks)
-        self._blind = bool(self.get_parameter('blind').value)
-        self._blind_after = float(self.get_parameter('blind_after').value)
+        self._blind_q = blind_position(self.get_parameter("home").value, attacks)
+        self._blind = bool(self.get_parameter("blind").value)
+        self._blind_after = float(self.get_parameter("blind_after").value)
         self._wall = clock or (lambda: self.get_clock().now().nanoseconds * 1e-9)
         self._t0 = None
         self._last_trusted = None
         self._last_wall = None
         self._seq = 0
-        self.report = NodeReport(self.get_parameter('report_file').value, 'rogue', {
-            'scenario': scenario.name if scenario else '',
-            'listen_topic': self.get_parameter('listen_topic').value,
-            'target_topic': self.get_parameter('target_topic').value})
+        self.report = NodeReport(
+            self.get_parameter("report_file").value,
+            "rogue",
+            {
+                "scenario": scenario.name if scenario else "",
+                "listen_topic": self.get_parameter("listen_topic").value,
+                "target_topic": self.get_parameter("target_topic").value,
+            },
+        )
         self._target = self.create_publisher(
-            JointReference, self.get_parameter('target_topic').value, 100)
+            JointReference, self.get_parameter("target_topic").value, 100
+        )
         self._truth = self.create_publisher(
-            AttackTruth, self.get_parameter('truth_topic').value, 100)
+            AttackTruth, self.get_parameter("truth_topic").value, 100
+        )
         self._listen = self.create_subscription(
-            JointReference, self.get_parameter('listen_topic').value, self._on_trusted, 100)
-        self.create_timer(1.0 / float(self.get_parameter('rate').value), self._tick)
+            JointReference, self.get_parameter("listen_topic").value, self._on_trusted, 100
+        )
+        self.create_timer(1.0 / float(self.get_parameter("rate").value), self._tick)
         self.get_logger().warn(
             f"rogue node up: listening on {self.get_parameter('listen_topic').value}, injecting "
-            f"on {self.get_parameter('target_topic').value}")
+            f"on {self.get_parameter('target_topic').value}"
+        )
 
     def _publish(self, msg, kind):
         msg.header.frame_id = MARK
@@ -67,17 +76,18 @@ class RogueInjector(Node):
 
     def _on_trusted(self, msg):
         if msg.header.frame_id == MARK:
-            self.report.count('own_samples_seen')
+            self.report.count("own_samples_seen")
             return
-        self.report.count('received_trusted')
+        self.report.count("received_trusted")
         stamp = stamp_of(msg)
         if self._t0 is None:
             self._t0 = stamp
-            self.get_logger().warn(f'eavesdropping: first trusted sample at t={stamp:.3f} s')
+            self.get_logger().warn(f"eavesdropping: first trusted sample at t={stamp:.3f} s")
         self._last_trusted = msg
         self._last_wall = self._wall()
-        q, v, a, truth = self._schedule.apply(stamp - self._t0, msg.position, msg.velocity,
-                                              msg.acceleration)
+        q, v, a, truth = self._schedule.apply(
+            stamp - self._t0, msg.position, msg.velocity, msg.acceleration
+        )
         if not truth.attack_active:
             return
         out = JointReference()
@@ -86,7 +96,7 @@ class RogueInjector(Node):
         out.position, out.velocity, out.acceleration = q.tolist(), v.tolist(), a.tolist()
         out.payload_context = msg.payload_context
         out.payload_mass = msg.payload_mass
-        self._publish(out, 'injected_tampered')
+        self._publish(out, "injected_tampered")
         self._truth.publish(truth_message(out.header, truth))
 
     def _tick(self):
@@ -100,9 +110,9 @@ class RogueInjector(Node):
             out.velocity = [0.0] * 7
             out.acceleration = [0.0] * 7
             self._seq += 1
-            self._publish(out, 'injected_blind')
-        self.report.observe('target_subscribers', self._target.get_subscription_count())
-        self.report.observe('listen_publishers', self._listen.get_publisher_count())
+            self._publish(out, "injected_blind")
+        self.report.observe("target_subscribers", self._target.get_subscription_count())
+        self.report.observe("listen_publishers", self._listen.get_publisher_count())
         self.report.maybe_write()
 
 

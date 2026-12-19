@@ -30,11 +30,11 @@ class BlockAttack:
 
 
 def _payload_truth(event_id):
-    return Truth(True, 'payload_poison', (False,) * DOF, 0.0, event_id)
+    return Truth(True, "payload_poison", (False,) * DOF, 0.0, event_id)
 
 
 def _block_truth(attack):
-    return Truth(True, f'modbus_{attack.kind}', (False,) * DOF, 0.0, attack.event_id)
+    return Truth(True, f"modbus_{attack.kind}", (False,) * DOF, 0.0, attack.event_id)
 
 
 class ModbusAttacker:
@@ -49,7 +49,7 @@ class ModbusAttacker:
 
     def transform(self, t, registers):
         registers = list(registers)
-        if self._block is not None and self._block.kind == 'replay':
+        if self._block is not None and self._block.kind == "replay":
             if self._record_window[0] <= t < self._block.start:
                 self._record.append((t, list(registers)))
         if self._block is not None and self._block.active(t):
@@ -66,11 +66,11 @@ class ModbusAttacker:
         return out, truth
 
     def _apply_block(self, t, registers):
-        if self._block.kind == 'freeze':
+        if self._block.kind == "freeze":
             if self._frozen is None:
                 self._frozen = list(registers)
             return list(self._frozen), _block_truth(self._block)
-        if self._block.kind == 'replay' and self._record:
+        if self._block.kind == "replay" and self._record:
             tau = t - self._block.start
             period = max(self._block.period, 1e-9)
             base = self._record[0][0]
@@ -86,15 +86,21 @@ class ModbusAttacker:
 
 
 def attacker_from_scenario(scenario):
-    schedule = AttackSchedule(list(getattr(scenario, 'attacks', ()) or ()))
+    schedule = AttackSchedule(list(getattr(scenario, "attacks", ()) or ()))
     payload = None
     block = None
-    for i, spec in enumerate(getattr(scenario, 'modbus_attacks', ()) or (), start=1):
-        kind = spec['kind']
-        if kind == 'payload_poison':
-            payload = PayloadPoison(spec.get('id', i), spec['start'], spec['duration'],
-                                    int(spec.get('value', 0)))
-        elif kind in ('modbus_freeze', 'modbus_replay'):
-            block = BlockAttack(spec.get('id', i), kind.split('_', 1)[1], spec['start'],
-                                spec['duration'], spec.get('period', 1.0))
+    for i, spec in enumerate(getattr(scenario, "modbus_attacks", ()) or (), start=1):
+        kind = spec["kind"]
+        if kind == "payload_poison":
+            payload = PayloadPoison(
+                spec.get("id", i), spec["start"], spec["duration"], int(spec.get("value", 0))
+            )
+        elif kind in ("modbus_freeze", "modbus_replay"):
+            block = BlockAttack(
+                spec.get("id", i),
+                kind.split("_", 1)[1],
+                spec["start"],
+                spec["duration"],
+                spec.get("period", 1.0),
+            )
     return ModbusAttacker(schedule=schedule, payload=payload, block=block)

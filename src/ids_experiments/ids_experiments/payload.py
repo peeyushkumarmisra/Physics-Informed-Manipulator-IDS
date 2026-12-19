@@ -14,7 +14,7 @@ def cube_inertia(mass, size=CUBE_SIZE):
 
 
 # SDF model spawned into Gazebo once at start-up.
-def payload_sdf(mass, name='payload', link='cube_link', size=CUBE_SIZE):
+def payload_sdf(mass, name="payload", link="cube_link", size=CUBE_SIZE):
     inertia = cube_inertia(mass, size)
     box = f"<geometry><box><size>{size} {size} {size}</size></box></geometry>"
     return (
