@@ -1,28 +1,32 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
-
+<!-- package.xml: the experiment nodes: PLC planner, MitM, rogue, spoof and the scenario sequencer. -->
 <package format="3">
-  <name>ids_experiments</name>
-  <version>1.6.0</version>
-  <description>PLC-style planner with seeded IK and quintic 100 Hz streaming, dormant setpoint MitM implant (attack library, optional torque-report cover) with ground truth, and the scenario schema for the IDS experiments.</description>
-  <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-  <license>Apache-2.0</license>
+    <!-- Identity -->
+    <name>ids_experiments</name>
+    <version>1.6.0</version>
+    <description>PLC-style planner with seeded IK and quintic 100 Hz streaming, dormant setpoint MitM implant (attack library, optional torque-report cover) with ground truth, and the scenario schema for the IDS experiments.</description>
+    <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
+    <license>MIT</license>
 
-  <exec_depend>testbed_params</exec_depend>
-  <exec_depend>rclpy</exec_depend>
-  <exec_depend>std_msgs</exec_depend>
-  <exec_depend>sensor_msgs</exec_depend>
-  <exec_depend>ids_interfaces</exec_depend>
-  <exec_depend>ids_attacks</exec_depend>
-  <exec_depend>ros_gz_interfaces</exec_depend>
-  <exec_depend>python3-numpy</exec_depend>
-  <exec_depend>python3-yaml</exec_depend>
+    <!-- Dependencies -->
+    <exec_depend>testbed_params</exec_depend>
+    <exec_depend>rclpy</exec_depend>
+    <exec_depend>std_msgs</exec_depend>
+    <exec_depend>sensor_msgs</exec_depend>
+    <exec_depend>ids_interfaces</exec_depend>
+    <exec_depend>ids_attacks</exec_depend>
+    <exec_depend>ros_gz_interfaces</exec_depend>
+    <exec_depend>python3-numpy</exec_depend>
+    <exec_depend>python3-yaml</exec_depend>
 
-  <test_depend>python3-pytest</test_depend>
-  <test_depend>iiwa_sim</test_depend>
-  <test_depend>xacro</test_depend>
+    <!-- Tests -->
+    <test_depend>python3-pytest</test_depend>
+    <test_depend>iiwa_sim</test_depend>
+    <test_depend>xacro</test_depend>
 
-  <export>
-    <build_type>ament_python</build_type>
-  </export>
+    <!-- Export -->
+    <export>
+        <build_type>ament_python</build_type>
+    </export>
 </package>
