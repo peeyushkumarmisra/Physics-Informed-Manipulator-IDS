@@ -379,8 +379,8 @@ ids_evaluation:
             position_columns_end: 10
             velocity_columns: 10
             velocity_columns_end: 17
-            acceleration_columns: 17
-            acceleration_columns_end: 24
+            torque_columns: 17
+            torque_columns_end: 24
     cli:
         tunable:  # safe to change
             grace_s: 1.0

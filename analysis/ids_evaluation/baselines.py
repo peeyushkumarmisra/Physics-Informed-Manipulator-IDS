@@ -198,5 +198,5 @@ def measurement_arrays(measurement):
         m[:, 0],
         m[:, PARAMS.position_columns : PARAMS.position_columns_end],
         m[:, PARAMS.velocity_columns : PARAMS.velocity_columns_end],
-        m[:, PARAMS.acceleration_columns : PARAMS.acceleration_columns_end],
+        m[:, PARAMS.torque_columns : PARAMS.torque_columns_end],
     )
