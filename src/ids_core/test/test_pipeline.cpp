@@ -1,9 +1,10 @@
-// =============================================================================
-//  test_pipeline.cpp - the IDS as a whole
-// -----------------------------------------------------------------------------
-//  Mode changes, calibrate-once, fingerprint refusal, command check, halted windows,
-//  warm-up and attribution.
-// =============================================================================
+/**
+ * @file test_pipeline.cpp
+ * What:  Tests for the IDS as a whole: mode changes, calibrate-once, fingerprint refusal, command
+ *        check, halted windows, warm-up and attribution.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -30,6 +31,7 @@ using iiwa_control_law::Vec7;
 
 namespace {
 
+/** Purpose: Reads the test URDF. */
 std::string urdf() {
     std::ifstream f(ids_core::test::urdfPath());
     std::stringstream ss;
@@ -37,7 +39,8 @@ std::string urdf() {
     return ss.str();
 }
 
-// Minimal plant + controller feeding the pipeline.
+/** A minimal plant and controller for pipeline tests. */
+// TYPED
 struct Cell {
     RobotModel robot = RobotModel::fromUrdfFile(ids_core::test::urdfPath());
     ModelConfig config;
@@ -50,12 +53,14 @@ struct Cell {
     double t = 0.0;
     bool holding = false;
 
+    /** Purpose: Builds the cell at the home pose. */
     Cell() {
         const auto s = ids_core::test::sinusoidSample(0.0, 0);
         x.q = s.position;
         x.v = s.velocity;
     }
 
+    /** Purpose: Holds the current pose. */
     void hold() {
         iiwa_control_law::ReferenceSample h;
         h.stamp = t;
@@ -65,6 +70,7 @@ struct Cell {
         holding = true;
     }
 
+    /** Purpose: Runs one window, with an optional command bias, and returns the measurement. */
     Measurement step(IdsPipeline& ids, const Vec7* command_bias = nullptr, bool report = true) {
         const auto s = ids_core::test::sinusoidSample(t, seq++);
         track.push(s);
@@ -85,6 +91,7 @@ struct Cell {
     }
 };
 
+/** Purpose: Calibrates a pipeline on the cell. */
 Calibration calibrate(IdsPipeline& ids, Cell& cell, int samples) {
     ids.startCalibration();
     for (int k = 0; k < samples; ++k) ids.process(cell.step(ids));
@@ -93,7 +100,7 @@ Calibration calibrate(IdsPipeline& ids, Cell& cell, int samples) {
 
 }  // namespace
 
-// No decisions before calibration or arming.
+/** Purpose: Checks waits until calibrated or armed. */
 TEST(Pipeline, WaitsUntilCalibratedOrArmed) {
     IdsPipeline ids(IdsConfig{}, urdf());
     Cell cell;
@@ -101,7 +108,7 @@ TEST(Pipeline, WaitsUntilCalibratedOrArmed) {
     EXPECT_FALSE(ids.process(cell.step(ids)).valid);
 }
 
-// A saved calibration arms a new IDS instance.
+/** Purpose: Checks calibrate once then arm a fresh pipeline from the file. */
 TEST(Pipeline, CalibrateOnceThenArmAFreshPipelineFromTheFile) {
     IdsConfig cfg;
     const std::string u = urdf();
@@ -127,7 +134,7 @@ TEST(Pipeline, CalibrateOnceThenArmAFreshPipelineFromTheFile) {
     EXPECT_EQ(alarms, 0);
 }
 
-// A foreign calibration is refused (fault).
+/** Purpose: Checks refuses calibration from a different configuration. */
 TEST(Pipeline, RefusesCalibrationFromADifferentConfiguration) {
     IdsConfig cfg;
     IdsPipeline ids(cfg, urdf());
@@ -140,7 +147,7 @@ TEST(Pipeline, RefusesCalibrationFromADifferentConfiguration) {
     EXPECT_EQ(changed.mode(), Mode::kFault);
 }
 
-// Tampered torque is flagged on the right joint.
+/** Purpose: Checks command check flags tampered torque on the right joint. */
 TEST(Pipeline, CommandCheckFlagsTamperedTorqueOnTheRightJoint) {
     IdsConfig cfg;
     IdsPipeline ids(cfg, urdf());
@@ -164,7 +171,7 @@ TEST(Pipeline, CommandCheckFlagsTamperedTorqueOnTheRightJoint) {
     EXPECT_FALSE(ids.process(cell.step(ids)).latched);
 }
 
-// Halted windows are skipped; resuming raises no alarm (B6).
+/** Purpose: Checks halted windows are skipped and tracking resumes without alarm. */
 TEST(Pipeline, HaltedWindowsAreSkippedAndTrackingResumesWithoutAlarm) {
     IdsConfig cfg;
     const std::string u = urdf();
@@ -197,7 +204,7 @@ TEST(Pipeline, HaltedWindowsAreSkippedAndTrackingResumesWithoutAlarm) {
     EXPECT_GT(hidden.first, 0);
 }
 
-// No alarms during the warm-up (B23).
+/** Purpose: Checks detector waits for the ewma warm up after arming and reset. */
 TEST(Pipeline, DetectorWaitsForTheEwmaWarmUpAfterArmingAndReset) {
     IdsConfig cfg;
     IdsPipeline ids(cfg, urdf());
@@ -218,7 +225,7 @@ TEST(Pipeline, DetectorWaitsForTheEwmaWarmUpAfterArmingAndReset) {
     }
 }
 
-// A second alarm names its own joint (B23).
+/** Purpose: Checks each new onset names its own primary joint. */
 TEST(Pipeline, EachNewOnsetNamesItsOwnPrimaryJoint) {
     IdsConfig cfg;
     cfg.detector.latch = false;

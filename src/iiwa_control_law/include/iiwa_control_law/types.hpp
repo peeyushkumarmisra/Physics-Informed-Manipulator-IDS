@@ -1,8 +1,10 @@
-// =============================================================================
-//  types.hpp - fixed-size vectors for a 7-joint arm
-// -----------------------------------------------------------------------------
-//  Fixed-size Eigen types (no heap allocation), shared by the controller and the IDS.
-// =============================================================================
+/**
+ * @file types.hpp
+ * What:  Fixed-size vectors for a 7-joint arm (no heap allocation), shared by the controller and
+ *        the IDS.
+ * Core:  Vec7, Mat7, Mask7
+ * Shell: none
+ */
 
 #pragma once
 

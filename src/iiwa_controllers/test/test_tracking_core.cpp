@@ -1,9 +1,11 @@
-// =============================================================================
-//  test_tracking_core.cpp - controller behaviour
-// -----------------------------------------------------------------------------
-//  State machine, payload gravity, halt and resume, clamping, deadlines, closed-loop
-//  tracking on a Pinocchio plant, no allocation, measurement windows and the tick clock.
-// =============================================================================
+/**
+ * @file test_tracking_core.cpp
+ * What:  Tests for the controller behaviour: state machine, payload gravity, halt and resume,
+ *        clamping, deadlines, closed-loop tracking on a Pinocchio plant, no allocation, measurement
+ *        windows and the tick clock.
+ * Core:  none
+ * Shell: GTest cases, helpers and the replaced allocation operators
+ */
 
 #include <gtest/gtest.h>
 
@@ -39,6 +41,9 @@ namespace {
 std::atomic<long> g_allocations{0};
 std::atomic<bool> g_counting{false};
 
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates with the requested alignment.
+ */
 void* allocate(std::size_t n, std::size_t alignment) {
     if (g_counting.load(std::memory_order_relaxed)) {
         g_allocations.fetch_add(1, std::memory_order_relaxed);
@@ -53,24 +58,51 @@ void* allocate(std::size_t n, std::size_t alignment) {
 
 }  // namespace
 
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new(std::size_t n) { return allocate(n, alignof(std::max_align_t)); }
+
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new[](std::size_t n) { return allocate(n, alignof(std::max_align_t)); }
+
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new(std::size_t n, std::align_val_t a) {
     return allocate(n, static_cast<std::size_t>(a));
 }
+
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new[](std::size_t n, std::align_val_t a) {
     return allocate(n, static_cast<std::size_t>(a));
 }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p, std::align_val_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p, std::align_val_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p, std::size_t, std::align_val_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { std::free(p); }
 
-// Before the first reference: hold and report halted.
+/** Purpose: Checks holds and reports halted until the first reference. */
 TEST(TrackingCore, HoldsAndReportsHaltedUntilTheFirstReference) {
     RobotModel m = iiwaModel();
     RobotModel g = iiwaModel();
@@ -85,7 +117,7 @@ TEST(TrackingCore, HoldsAndReportsHaltedUntilTheFirstReference) {
     EXPECT_LT((out.torque - expected).norm(), 1e-9);
 }
 
-// Blend in, then track with exactly the shared law.
+/** Purpose: Checks first reference is blended in then tracked with the shared law. */
 TEST(TrackingCore, FirstReferenceIsBlendedInThenTrackedWithTheSharedLaw) {
     RobotModel m = iiwaModel();
     RobotModel g = iiwaModel();
@@ -115,7 +147,7 @@ TEST(TrackingCore, FirstReferenceIsBlendedInThenTrackedWithTheSharedLaw) {
     EXPECT_LT((done.torque - expected).norm(), 1e-9);
 }
 
-// Payload context changes gravity compensation.
+/** Purpose: Checks payload context switches the gravity feedforward. */
 TEST(TrackingCore, PayloadContextSwitchesTheGravityFeedforward) {
     RobotModel m = iiwaModel();
     RobotModel loaded = iiwaModel();
@@ -152,7 +184,7 @@ TEST(TrackingCore, PayloadContextSwitchesTheGravityFeedforward) {
     EXPECT_GT((loaded.gravity(q) - bare.gravity(q)).norm(), 5.0);
 }
 
-// Alarm halts only when halt_on_alarm is on.
+/** Purpose: Checks alarm halts at the measured position only when enabled. */
 TEST(TrackingCore, AlarmHaltsAtTheMeasuredPositionOnlyWhenEnabled) {
     for (const bool enabled : {false, true}) {
         RobotModel m = iiwaModel();
@@ -180,7 +212,7 @@ TEST(TrackingCore, AlarmHaltsAtTheMeasuredPositionOnlyWhenEnabled) {
     }
 }
 
-// Resume is smooth, not a jump.
+/** Purpose: Checks cleared alarm resumes with a blend from the hold position. */
 TEST(TrackingCore, ClearedAlarmResumesWithABlendFromTheHoldPosition) {
     RobotModel m = iiwaModel();
     RobotModel g = iiwaModel();
@@ -205,7 +237,7 @@ TEST(TrackingCore, ClearedAlarmResumesWithABlendFromTheHoldPosition) {
     EXPECT_EQ(core.update(0.53, 0.001, q, Vec7::Zero(), false).state, TrackingState::kTracking);
 }
 
-// A stopped stream makes the arm hold.
+/** Purpose: Checks stale reference holds until a fresh sample arrives. */
 TEST(TrackingCore, StaleReferenceHoldsUntilAFreshSampleArrives) {
     RobotModel m = iiwaModel();
     TrackingConfig c;
@@ -225,7 +257,7 @@ TEST(TrackingCore, StaleReferenceHoldsUntilAFreshSampleArrives) {
     EXPECT_EQ(core.update(0.25, 0.001, moved, Vec7::Zero(), false).state, TrackingState::kTracking);
 }
 
-// Torques never exceed the limits.
+/** Purpose: Checks torque is clamped to the effort limits. */
 TEST(TrackingCore, TorqueIsClampedToTheEffortLimits) {
     RobotModel m = iiwaModel();
     TrackingConfig c;
@@ -238,7 +270,7 @@ TEST(TrackingCore, TorqueIsClampedToTheEffortLimits) {
     }
 }
 
-// Late updates are counted.
+/** Purpose: Checks counts overruns against the nominal period. */
 TEST(TrackingCore, CountsOverrunsAgainstTheNominalPeriod) {
     RobotModel m = iiwaModel();
     TrackingCore core(m, TrackingConfig{});
@@ -249,7 +281,7 @@ TEST(TrackingCore, CountsOverrunsAgainstTheNominalPeriod) {
     EXPECT_EQ(core.overruns(), 1);
 }
 
-// Real tracking: error under 0.02 rad with friction and noise.
+/** Purpose: Checks tracks a sinusoid on a pinocchio plant with friction and encoder noise. */
 TEST(TrackingCore, TracksASinusoidOnAPinocchioPlantWithFrictionAndEncoderNoise) {
     RobotModel plant = iiwaModel();
     RobotModel controller = iiwaModel();
@@ -280,7 +312,7 @@ TEST(TrackingCore, TracksASinusoidOnAPinocchioPlantWithFrictionAndEncoderNoise) 
     EXPECT_LT(worst, 0.02);
 }
 
-// The real-time update allocates no memory.
+/** Purpose: Checks update never allocates. */
 TEST(TrackingCore, UpdateNeverAllocates) {
     RobotModel m = iiwaModel();
     TrackingConfig c;
@@ -305,7 +337,7 @@ TEST(TrackingCore, UpdateNeverAllocates) {
     EXPECT_EQ(g_allocations.load(), 0);
 }
 
-// Any halted tick marks its window halted (B6).
+/** Purpose: Checks publishes every nth tick and reports halts anywhere in the window. */
 TEST(MeasurementDecimator, PublishesEveryNthTickAndReportsHaltsAnywhereInTheWindow) {
     MeasurementDecimator d(10);
     bool window_halted = false;
@@ -319,7 +351,7 @@ TEST(MeasurementDecimator, PublishesEveryNthTickAndReportsHaltsAnywhereInTheWind
     EXPECT_FALSE(window_halted);
 }
 
-// A halt on the publish tick also affects the next window.
+/** Purpose: Checks a halt on the publish tick carries into the next window. */
 TEST(MeasurementDecimator, AHaltOnThePublishTickCarriesIntoTheNextWindow) {
     MeasurementDecimator d(10);
     bool window_halted = false;
@@ -332,7 +364,7 @@ TEST(MeasurementDecimator, AHaltOnThePublishTickCarriesIntoTheNextWindow) {
     EXPECT_TRUE(window_halted);
 }
 
-// A skipped publication does not lose a halt.
+/** Purpose: Checks a dropped publication defers its halt flag. */
 TEST(MeasurementDecimator, ADroppedPublicationDefersItsHaltFlag) {
     MeasurementDecimator d(2);
     bool window_halted = false;
@@ -346,7 +378,7 @@ TEST(MeasurementDecimator, ADroppedPublicationDefersItsHaltFlag) {
     EXPECT_TRUE(window_halted);
 }
 
-// Exact 1 ms steps even if /clock jitters (B19).
+/** Purpose: Checks advances one period per update whatever the external clock does. */
 TEST(TickClock, AdvancesOnePeriodPerUpdateWhateverTheExternalClockDoes) {
     TickClock clock(1000000);
     const std::int64_t t0 = 5003000000;
@@ -360,7 +392,7 @@ TEST(TickClock, AdvancesOnePeriodPerUpdateWhateverTheExternalClockDoes) {
     EXPECT_EQ(clock.period_ns(), 1000000);
 }
 
-// Re-activation starts a new timeline.
+/** Purpose: Checks reset anchors on the next external time. */
 TEST(TickClock, ResetAnchorsOnTheNextExternalTime) {
     TickClock clock(1000000);
     clock.next(100);

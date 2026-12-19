@@ -1,9 +1,11 @@
-// =============================================================================
-//  conversions.hpp - ROS messages <-> ids_core types
-// -----------------------------------------------------------------------------
-//  Templates over the message types, so the tests can check the conversions with
-//  plain structs that have the same layout, without ROS installed.
-// =============================================================================
+/**
+ * @file conversions.hpp
+ * What:  ROS messages to and from ids_core types. Templates over the message types, so the tests
+ *        can check the conversions with plain structs that have the same layout, without ROS
+ *        installed.
+ * Core:  toVec7, fromVec7, fromMask7, toReferenceSample, toMeasurement, fillStatus
+ * Shell: none
+ */
 
 #pragma once
 
@@ -15,6 +17,13 @@
 
 namespace ids_ros {
 
+/**
+ * Purpose:    Copies a 7-element message array into a Vec7.
+ * Input:      a indexable array of at least 7 numbers.
+ * Output:     Vec7.
+ * Complexity: O(dof).
+ * Hazards:    No size check.
+ */
 template <class Array>
 ids_core::Vec7 toVec7(const Array& a) {
     ids_core::Vec7 v;
@@ -24,6 +33,13 @@ ids_core::Vec7 toVec7(const Array& a) {
     return v;
 }
 
+/**
+ * Purpose:    Copies a Vec7 into a 7-element message array.
+ * Input:      v Vec7; a indexable array, written.
+ * Output:     None.
+ * Complexity: O(dof).
+ * Hazards:    No size check.
+ */
 template <class Array>
 void fromVec7(const ids_core::Vec7& v, Array& a) {
     for (int i = 0; i < ids_core::kDof; ++i) {
@@ -31,6 +47,13 @@ void fromVec7(const ids_core::Vec7& v, Array& a) {
     }
 }
 
+/**
+ * Purpose:    Copies a joint mask into a 7-element message array.
+ * Input:      m Mask7; a indexable array, written.
+ * Output:     None.
+ * Complexity: O(dof).
+ * Hazards:    No size check.
+ */
 template <class Array>
 void fromMask7(const ids_core::Mask7& m, Array& a) {
     for (int i = 0; i < ids_core::kDof; ++i) {
@@ -38,8 +61,14 @@ void fromMask7(const ids_core::Mask7& m, Array& a) {
     }
 }
 
+/**
+ * Purpose:    JointReference message to a reference sample.
+ * Input:      msg JointReference-like; stamp double s, simulation time.
+ * Output:     ReferenceSample.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 template <class ReferenceMsg>
-// JointReference message -> reference sample (stamp in sim seconds).
 iiwa_control_law::ReferenceSample toReferenceSample(const ReferenceMsg& msg, double stamp) {
     iiwa_control_law::ReferenceSample s;
     s.stamp = stamp;
@@ -52,8 +81,14 @@ iiwa_control_law::ReferenceSample toReferenceSample(const ReferenceMsg& msg, dou
     return s;
 }
 
+/**
+ * Purpose:    JointMeasurement message to one IDS window.
+ * Input:      msg JointMeasurement-like; stamp double s, simulation time.
+ * Output:     Measurement.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 template <class MeasurementMsg>
-// JointMeasurement message -> one IDS window.
 ids_core::Measurement toMeasurement(const MeasurementMsg& msg, double stamp) {
     ids_core::Measurement m;
     m.stamp = stamp;
@@ -65,8 +100,14 @@ ids_core::Measurement toMeasurement(const MeasurementMsg& msg, double stamp) {
     return m;
 }
 
+/**
+ * Purpose:    IDS decision to an IdsStatus message.
+ * Input:      out IdsOutput; step_time_us double; msg IdsStatus-like, written.
+ * Output:     None.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 template <class StatusMsg>
-// IDS decision -> IdsStatus message.
 void fillStatus(const ids_core::IdsOutput& out, double step_time_us, StatusMsg& msg) {
     msg.mode = static_cast<std::uint8_t>(out.mode);
     msg.alarm = out.alarm;

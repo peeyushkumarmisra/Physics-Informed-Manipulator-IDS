@@ -1,11 +1,12 @@
-// =============================================================================
-//  encoder_model.hpp - what a real joint sensor would report
-// -----------------------------------------------------------------------------
-//  Positions are rounded to a 20-bit encoder step (about 6e-6 rad) and velocities get
-//  seeded Gaussian noise. Why it matters: Gazebo's joint states are perfect; without
-//  sensor noise the IDS would be tested against an unrealistically clean signal.
-//  The run's seed changes the noise, so repeated runs are independent.
-// =============================================================================
+/**
+ * @file encoder_model.hpp
+ * What:  What a real joint sensor would report: positions are rounded to a 20-bit encoder step
+ *        (about 6e-6 rad) and velocities get seeded Gaussian noise. Gazebo's joint states are
+ *        perfect; without sensor noise the IDS would be tested against an unrealistically clean
+ *        signal. The run's seed changes the noise, so repeated runs are independent.
+ * Core:  EncoderConfig, EncoderModel
+ * Shell: none
+ */
 
 #pragma once
 
@@ -19,15 +20,24 @@
 
 namespace iiwa_controllers {
 
-// Resolution, velocity noise and seed.
+/** Resolution, velocity noise and seed. */
+// TYPED
 struct EncoderConfig {
     int position_bits = params::encoder_model::position_bits;
     double velocity_noise = params::encoder_model::velocity_noise_rad_s;
     std::uint64_t seed = 1;
 };
 
+/** Turns the true joint state into the measured one. */
 class EncoderModel {
   public:
+    /**
+     * Purpose:    Sets the step size from the bit count and seeds the noise.
+     * Input:      config EncoderConfig; position_bits <= 0 turns rounding off.
+     * Output:     None.
+     * Complexity: O(1).
+     * Hazards:    None.
+     */
     explicit EncoderModel(const EncoderConfig& config)
         : resolution_(config.position_bits > 0
                           ? 2.0 * std::numbers::pi / std::ldexp(1.0, config.position_bits)
@@ -36,9 +46,16 @@ class EncoderModel {
           rng_(config.seed),
           normal_(0.0, 1.0) {}
 
+    /** The position step in rad, 0 when rounding is off. */
     double resolution() const { return resolution_; }
 
-    // Turn the true joint state into the measured one.
+    /**
+     * Purpose:    Turns the true joint state into the measured one.
+     * Input:      q, v Vec7 true; qm, vm Vec7, written.
+     * Output:     None.
+     * Complexity: O(dof).
+     * Hazards:    Advances the random generator, so the call order changes the noise.
+     */
     void sense(const iiwa_control_law::Vec7& q, const iiwa_control_law::Vec7& v,
                iiwa_control_law::Vec7& qm, iiwa_control_law::Vec7& vm) {
         for (int i = 0; i < iiwa_control_law::kDof; ++i) {

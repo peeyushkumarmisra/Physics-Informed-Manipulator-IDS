@@ -1,14 +1,14 @@
-// =============================================================================
-//  replay_main.cpp - the ids_replay command (C21)
-// -----------------------------------------------------------------------------
-//  ids_replay --urdf ROBOT.urdf --params ids.yaml --reference REF.npy
-//             --measurement MEAS.npy --output OUT.npy
-//             (--calibrate CAL.yaml [--duration S] | --calibration CAL.yaml)
-//             [--warmup S] [--set name=value ...]
-//  Calibrate: replay a nominal recording and save a calibration file. Arm: replay any
-//  recording with a calibration and write the IDS decision for every window. ids_evaluation
-//  calls it for the replay baselines; it can also be run by hand.
-// =============================================================================
+/**
+ * @file replay_main.cpp
+ * What:  The ids_replay command (C21): ids_replay --urdf ROBOT.urdf --params ids.yaml --reference
+ *        REF.npy --measurement MEAS.npy --output OUT.npy (--calibrate CAL.yaml [--duration S] |
+ *        --calibration CAL.yaml) [--warmup S] [--set name=value ...]. Calibrate: replay a nominal
+ *        recording and save a calibration file. Arm: replay any recording with a calibration and
+ *        write the IDS decision for every window. ids_evaluation calls it for the replay baselines;
+ *        it can also be run by hand.
+ * Core:  none
+ * Shell: readText, run, main
+ */
 
 #include <cstdio>
 #include <cstdlib>
@@ -31,6 +31,13 @@ const char kUsage[] =
     "                  --output FILE.npy (--calibrate OUT.yaml [--duration S] |\n"
     "                  --calibration IN.yaml) [--warmup S] [--set name=value ...]\n";
 
+/**
+ * Purpose:    Reads a text file.
+ * Input:      path string.
+ * Output:     std::string.
+ * Complexity: O(file size).
+ * Hazards:    Throws std::invalid_argument when it cannot be opened.
+ */
 std::string readText(const std::string& path) {
     std::ifstream f(path);
     if (!f) {
@@ -41,6 +48,16 @@ std::string readText(const std::string& path) {
     return ss.str();
 }
 
+/**
+ * Purpose:    Parses the options, loads the same parameter file as the node plus the --set
+ *             overrides, runs the replay, and writes the windows and, when calibrating, the
+ *             calibration.
+ * Input:      argc, argv.
+ * Output:     int exit code, 2 for a usage error.
+ * Complexity: One replay.
+ * Hazards:    Exactly one of --calibrate and --calibration must be given; overwrites the output
+ *             files.
+ */
 int run(int argc, char** argv) {
     std::map<std::string, std::string> opt;
     std::vector<std::string> sets;
@@ -66,12 +83,10 @@ int run(int argc, char** argv) {
             return 2;
         }
     }
-    // Exactly one mode: make a calibration or use one.
     if (opt.count("calibrate") == opt.count("calibration")) {
         std::fprintf(stderr, "give exactly one of --calibrate and --calibration\n%s", kUsage);
         return 2;
     }
-    // Same parameter file as the node, then the --set overrides.
     ids_ros::ParameterMap params = ids_ros::parametersFromFile(opt["params"]);
     for (const auto& s : sets) {
         const auto [name, value] = ids_ros::parseOverride(s);
@@ -112,6 +127,13 @@ int run(int argc, char** argv) {
 
 }  // namespace
 
+/**
+ * Purpose:    Runs the command and reports any error on stderr.
+ * Input:      argc, argv.
+ * Output:     int exit code, 1 after an exception.
+ * Complexity: One replay.
+ * Hazards:    None.
+ */
 int main(int argc, char** argv) {
     try {
         return run(argc, argv);

@@ -1,9 +1,10 @@
-// =============================================================================
-//  test_closed_loop_model.cpp - the closed-loop prediction is right
-// -----------------------------------------------------------------------------
-//  Jacobians against finite differences, agreement with the control law, tracking,
-//  and recovery of a known disturbance per joint.
-// =============================================================================
+/**
+ * @file test_closed_loop_model.cpp
+ * What:  Tests that the closed-loop prediction is right: Jacobians against finite differences,
+ *        agreement with the control law, tracking, and recovery of a known disturbance per joint.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -22,13 +23,17 @@ using iiwa_control_law::Vec7;
 
 namespace {
 
+/** A robot model, closed-loop model and reference track. */
+// TYPED
 struct Fixture {
     RobotModel robot = RobotModel::fromUrdfFile(ids_core::test::urdfPath());
     ModelConfig config;
     ReferenceTrack track;
+    /** Purpose: Builds the model for an input source. */
     Fixture() { ids_core::test::fillTrack(track, 5.0); }
 };
 
+/** Purpose: A moving start state with some friction. */
 State startState() {
     State x;
     const auto s = ids_core::test::sinusoidSample(1.0, 0);
@@ -38,12 +43,14 @@ State startState() {
     return x;
 }
 
+/** Purpose: A state as one 21-vector. */
 ids_core::Vec21 pack(const State& x) {
     ids_core::Vec21 v;
     v << x.q, x.v, x.b;
     return v;
 }
 
+/** Purpose: A 21-vector as a state. */
 State unpack(const ids_core::Vec21& v) {
     State x;
     x.q = v.segment<7>(0);
@@ -52,6 +59,7 @@ State unpack(const ids_core::Vec21& v) {
     return x;
 }
 
+/** Purpose: Checks F and G against finite differences for one input source. */
 void checkJacobians(InputSource source) {
     Fixture fx;
     ClosedLoopModel model(fx.robot, fx.config, source);
@@ -87,17 +95,17 @@ void checkJacobians(InputSource source) {
 
 }  // namespace
 
-// F and G are correct in v2 mode.
+/** Purpose: Checks trusted reference jacobians match finite difference. */
 TEST(ClosedLoopModel, TrustedReferenceJacobiansMatchFiniteDifference) {
     checkJacobians(InputSource::kTrustedReference);
 }
 
-// F and G are correct in thesis mode.
+/** Purpose: Checks commanded torque jacobians match finite difference. */
 TEST(ClosedLoopModel, CommandedTorqueJacobiansMatchFiniteDifference) {
     checkJacobians(InputSource::kCommandedTorque);
 }
 
-// The command check uses exactly the controller's law.
+/** Purpose: Checks nominal torque matches control law. */
 TEST(ClosedLoopModel, NominalTorqueMatchesControlLaw) {
     Fixture fx;
     ClosedLoopModel model(fx.robot, fx.config, InputSource::kTrustedReference);
@@ -110,7 +118,7 @@ TEST(ClosedLoopModel, NominalTorqueMatchesControlLaw) {
     EXPECT_LT((model.nominalTorque(q, v, s, 2.004) - expected).norm(), 1e-12);
 }
 
-// The modelled arm follows the reference like the real one.
+/** Purpose: Checks tracks reference in closed loop. */
 TEST(ClosedLoopModel, TracksReferenceInClosedLoop) {
     Fixture fx;
     ClosedLoopModel model(fx.robot, fx.config, InputSource::kTrustedReference);
@@ -123,7 +131,7 @@ TEST(ClosedLoopModel, TracksReferenceInClosedLoop) {
     EXPECT_LT((x.q - s.position).cwiseAbs().maxCoeff(), 0.02);
 }
 
-// Phi^-1 recovers a torque applied to one joint, on that joint.
+/** Purpose: Checks disturbance inversion recovers per joint torque. */
 TEST(ClosedLoopModel, DisturbanceInversionRecoversPerJointTorque) {
     Fixture fx;
     ClosedLoopModel model(fx.robot, fx.config, InputSource::kTrustedReference);

@@ -1,14 +1,14 @@
-// =============================================================================
-//  test_scenarios.cpp - end-to-end attack scenarios on the synthetic cell
-// -----------------------------------------------------------------------------
-//  The claims of the project, checked on the synthetic cell:
-//  - wear alone raises no alarm;
-//  - a 0.02 rad setpoint step on any joint is detected within 100 ms on that joint;
-//  - a slow ramp is caught by physics alone;
-//  - torque tampering after the controller is caught by the command check;
-//  - the dissertation's design (commanded-torque input) is blind to a setpoint MitM;
-//  - a payload handover inside the context guard raises no alarm.
-// =============================================================================
+/**
+ * @file test_scenarios.cpp
+ * What:  End-to-end attack scenarios on the synthetic cell, checking the claims of the project:
+ *        wear alone raises no alarm; a 0.02 rad setpoint step on any joint is detected within 100
+ *        ms on that joint; a slow ramp is caught by physics alone; torque tampering after the
+ *        controller is caught by the command check; the dissertation's design (commanded-torque
+ *        input) is blind to a setpoint MitM; a payload handover inside the context guard raises no
+ *        alarm.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -33,6 +33,7 @@ using ids_core::test::SyntheticCell;
 
 namespace {
 
+/** Purpose: Reads the test URDF. */
 std::string urdf() {
     std::ifstream f(ids_core::test::urdfPath());
     std::stringstream ss;
@@ -40,14 +41,17 @@ std::string urdf() {
     return ss.str();
 }
 
+/** Purpose: The v2 configuration. */
 IdsConfig extended() { return IdsConfig{}; }
 
+/** Purpose: v2 without the command check. */
 IdsConfig physicsOnly() {
     IdsConfig c;
     c.detector.use_command_check = false;
     return c;
 }
 
+/** Purpose: The dissertation configuration. */
 IdsConfig thesis() {
     IdsConfig c;
     c.mode = EstimatorMode::kThesis;
@@ -55,6 +59,7 @@ IdsConfig thesis() {
     return c;
 }
 
+/** Purpose: Calibrates a configuration on a nominal synthetic run. */
 Calibration calibrate(const IdsConfig& cfg, double seconds, std::uint64_t seed) {
     IdsPipeline ids(cfg, urdf());
     CellConfig cc;
@@ -66,21 +71,26 @@ Calibration calibrate(const IdsConfig& cfg, double seconds, std::uint64_t seed) 
     return ids.finishCalibration();
 }
 
+/** Purpose: A shared calibration for the v2 configuration. */
 const Calibration& extendedCalibration() {
     static const Calibration c = calibrate(extended(), 60.0, 100);
     return c;
 }
 
+/** Purpose: A shared calibration for v2 without the command check. */
 const Calibration& physicsOnlyCalibration() {
     static const Calibration c = calibrate(physicsOnly(), 60.0, 100);
     return c;
 }
 
+/** Purpose: A shared calibration for the dissertation configuration. */
 const Calibration& thesisCalibration() {
     static const Calibration c = calibrate(thesis(), 60.0, 500);
     return c;
 }
 
+/** What a scenario run produced: first alarm, primary joint, channels and friction. */
+// TYPED
 struct Outcome {
     double first_alarm = -1.0;
     int primary = -1;
@@ -91,6 +101,7 @@ struct Outcome {
     Vec7 friction_true = Vec7::Zero();
 };
 
+/** Purpose: Runs one scenario on the synthetic cell. */
 Outcome run(const IdsConfig& cfg, const Calibration& cal, Attack attack, double duration,
             std::uint64_t seed, double friction_growth = 0.0) {
     IdsPipeline ids(cfg, urdf());
@@ -121,6 +132,7 @@ Outcome run(const IdsConfig& cfg, const Calibration& cal, Attack attack, double 
     return o;
 }
 
+/** Purpose: A mask with one joint set. */
 Mask7 only(int joint) {
     Mask7 m = Mask7::Constant(false);
     m(joint) = true;
@@ -129,7 +141,7 @@ Mask7 only(int joint) {
 
 }  // namespace
 
-// Friction wear only: no alarm.
+/** Purpose: Checks nominal motion with friction wear raises no alarm. */
 TEST(Scenario, NominalMotionWithFrictionWearRaisesNoAlarm) {
     Attack none;
     none.start = 120.0;
@@ -143,7 +155,7 @@ TEST(Scenario, NominalMotionWithFrictionWearRaisesNoAlarm) {
     }
 }
 
-// Step on each of the 7 joints: detected in under 100 ms and attributed correctly.
+/** Purpose: Checks setpoint step on every joint is detected within 100 ms and attributed. */
 TEST(Scenario, SetpointStepOnEveryJointIsDetectedWithin100msAndAttributed) {
     for (int j = 0; j < 7; ++j) {
         Attack a;
@@ -161,7 +173,7 @@ TEST(Scenario, SetpointStepOnEveryJointIsDetectedWithin100msAndAttributed) {
     }
 }
 
-// An onset on a window boundary flags only the attacked joint (contrast: B4).
+/** Purpose: Checks window aligned onset gives exact physics attribution. */
 TEST(Scenario, WindowAlignedOnsetGivesExactPhysicsAttribution) {
     Attack a;
     a.kind = AttackKind::kTorqueBias;
@@ -177,7 +189,7 @@ TEST(Scenario, WindowAlignedOnsetGivesExactPhysicsAttribution) {
     EXPECT_EQ(mid.primary, 4);
 }
 
-// A slow ramp is caught without the command check.
+/** Purpose: Checks slow setpoint ramp is caught by physics alone. */
 TEST(Scenario, SlowSetpointRampIsCaughtByPhysicsAlone) {
     Attack a;
     a.kind = AttackKind::kSetpointRamp;
@@ -192,7 +204,7 @@ TEST(Scenario, SlowSetpointRampIsCaughtByPhysicsAlone) {
     EXPECT_EQ(o.physics, only(3));
 }
 
-// Torque changed after the controller is caught.
+/** Purpose: Checks torque tamper after the controller is detected. */
 TEST(Scenario, TorqueTamperAfterTheControllerIsDetected) {
     Attack a;
     a.kind = AttackKind::kTorqueBias;
@@ -206,7 +218,7 @@ TEST(Scenario, TorqueTamperAfterTheControllerIsDetected) {
     EXPECT_EQ(o.command, only(5));
 }
 
-// Thesis mode misses a setpoint MitM that v2 catches (finding M1).
+/** Purpose: Checks thesis faithful torque input is blind to a setpoint mitm. */
 TEST(Scenario, ThesisFaithfulTorqueInputIsBlindToASetpointMitm) {
     Attack a;
     a.kind = AttackKind::kSetpointStep;
@@ -220,7 +232,7 @@ TEST(Scenario, ThesisFaithfulTorqueInputIsBlindToASetpointMitm) {
     EXPECT_LE(seen.first_alarm, 0.1);
 }
 
-// Grab and release inside the guard: no alarm (B9, B10).
+/** Purpose: Checks payload handover inside the context guard raises no alarm. */
 TEST(Scenario, PayloadHandoverInsideTheContextGuardRaisesNoAlarm) {
     const auto alarms = [](const IdsConfig& cfg, const Calibration& cal) {
         IdsPipeline ids(cfg, urdf());

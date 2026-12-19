@@ -1,14 +1,11 @@
-// =============================================================================
-//  calibration.cpp - fingerprint, file format and calibration maths
-// -----------------------------------------------------------------------------
-//  Fingerprint = SHA-256(model signature | configuration signature).
-//  The model signature is built from the robot model as Pinocchio parsed it, not from
-//  the URDF text, so comments, formatting and simulator-only tags (friction profile,
-//  Gazebo plugins) do not change it, while any change to inertia, axes, placement or
-//  limits does (B8).
-//  finalize(): per-joint mean and standard deviation, the spread of each statistic on
-//  the calibration data (scale), and the limits from the false-alarm budget.
-// =============================================================================
+/**
+ * @file calibration.cpp
+ * What:  Fingerprint, file format and calibration maths. Fingerprint = SHA-256(model signature |
+ *        configuration signature).
+ * Core:  toList, fromNode, slowEnabled, commandEnabled, moments, scales, modelSignature,
+ *        configSignature, computeFingerprint, CalibrationRecorder
+ * Shell: saveCalibration, loadCalibration
+ */
 
 #include "ids_core/calibration.hpp"
 
@@ -32,14 +29,35 @@ namespace ids_core {
 
 namespace {
 
+/**
+ * Purpose:    Writes the seven values of a vector to a signature stream.
+ * Input:      out ostringstream; v Vec7.
+ * Output:     None.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 void appendVec(std::ostringstream& out, const Vec7& v) {
     for (int i = 0; i < kDof; ++i) {
         out << v(i) << ',';
     }
 }
 
+/**
+ * Purpose:    Copies a vector into a std::vector for YAML.
+ * Input:      v Vec7.
+ * Output:     std::vector<double> of 7.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 std::vector<double> toList(const Vec7& v) { return std::vector<double>(v.data(), v.data() + kDof); }
 
+/**
+ * Purpose:    Reads a 7-element list from a YAML node.
+ * Input:      node YAML::Node; key string.
+ * Output:     Vec7.
+ * Complexity: O(dof).
+ * Hazards:    Throws std::runtime_error when the list does not have 7 values.
+ */
 Vec7 fromNode(const YAML::Node& node, const std::string& key) {
     const auto list = node[key].as<std::vector<double>>();
     if (list.size() != static_cast<std::size_t>(kDof)) {
@@ -48,17 +66,30 @@ Vec7 fromNode(const YAML::Node& node, const std::string& key) {
     return Eigen::Map<const Vec7>(list.data());
 }
 
+/**
+ * Purpose:    Tells whether the slow detector runs (extended mode only).
+ * Input:      c IdsConfig.
+ * Output:     bool.
+ * Complexity: O(1).
+ * Hazards:    None.
+ */
 bool slowEnabled(const IdsConfig& c) {
     return c.mode == EstimatorMode::kExtended && c.detector.use_slow_detector;
 }
 
+/**
+ * Purpose:    Tells whether the command check runs (extended mode only).
+ * Input:      c IdsConfig.
+ * Output:     bool.
+ * Complexity: O(1).
+ * Hazards:    None.
+ */
 bool commandEnabled(const IdsConfig& c) {
     return c.mode == EstimatorMode::kExtended && c.detector.use_command_check;
 }
 
 }  // namespace
 
-// Walk the joints of the parsed model and print every number that affects dynamics.
 std::string modelSignature(const std::string& urdf, const std::string& tip_joint) {
     const iiwa_control_law::RobotModel robot =
         iiwa_control_law::RobotModel::fromUrdfString(urdf, tip_joint);
@@ -94,7 +125,6 @@ std::string modelSignature(const std::string& urdf, const std::string& tip_joint
     return out.str();
 }
 
-// Every setting that changes predictions, statistics or limits.
 std::string configSignature(const IdsConfig& c) {
     std::ostringstream out;
     out << std::setprecision(12);
@@ -122,7 +152,6 @@ std::string computeFingerprint(const std::string& urdf, const IdsConfig& c) {
     return sha256Hex(modelSignature(urdf, c.model.tip_joint) + '|' + configSignature(c));
 }
 
-// Plain YAML, so a calibration can be read and checked by hand.
 void saveCalibration(const Calibration& cal, const std::string& path) {
     YAML::Emitter out;
     out << YAML::BeginMap;
@@ -181,7 +210,14 @@ void CalibrationRecorder::add(const Vec7& physics, const Vec7* command) {
 
 namespace {
 
-// Mean and standard deviation per joint, never below the floor (avoids division by ~0).
+/**
+ * Purpose:    Mean and standard deviation per joint, never below the floor (avoids division by
+ *             about 0).
+ * Input:      data vector of Vec7; floor double.
+ * Output:     mean and stddev Vec7, written in place.
+ * Complexity: O(samples).
+ * Hazards:    Fewer than two samples give mean 0 and stddev equal to the floor.
+ */
 void moments(const std::vector<Vec7>& data, double floor, Vec7& mean, Vec7& stddev) {
     mean.setZero();
     stddev = Vec7::Constant(floor);
@@ -200,9 +236,16 @@ void moments(const std::vector<Vec7>& data, double floor, Vec7& mean, Vec7& stdd
     stddev = var.cwiseSqrt().cwiseMax(floor);
 }
 
-// Real data is not white noise: neighbouring windows are correlated. The scale is the
-// statistic's actual spread on calibration data (at least 1), so limits computed for
-// white noise still hold.
+/**
+ * Purpose:    Real data is not white noise: neighbouring windows are correlated. The scale is the
+ *             statistic's actual spread on calibration data (at least 1), so limits computed for
+ *             white noise still hold. The first 2 * tau_slow windows are skipped while the averages
+ *             settle.
+ * Input:      data vector of Vec7; mean, stddev Vec7; config IdsConfig.
+ * Output:     diff_scale and slow_scale Vec7, written in place.
+ * Complexity: O(samples).
+ * Hazards:    Too few samples after settling leave the scales at 1.
+ */
 void scales(const std::vector<Vec7>& data, const Vec7& mean, const Vec7& stddev,
             const IdsConfig& config, Vec7& diff_scale, Vec7& slow_scale) {
     diff_scale = Vec7::Ones();
@@ -210,7 +253,6 @@ void scales(const std::vector<Vec7>& data, const Vec7& mean, const Vec7& stddev,
     DualEwma ewma;
     const double dt = 1.0 / config.nominal_rate_hz;
     ewma.configure(dt, config.ewma.tau_fast, config.ewma.tau_slow);
-    // Skip the first 2 * tau_slow while the averages settle.
     const auto skip = static_cast<std::size_t>(params::calibration::settle_time_constants *
                                                config.ewma.tau_slow / dt);
     if (data.size() <= skip + params::calibration::min_samples_after_settle) {
@@ -246,7 +288,6 @@ Calibration CalibrationRecorder::finalize(const IdsConfig& config, const std::st
     scales(physics_, cal.physics_mean, cal.physics_std, config, cal.physics_scale, cal.slow_scale);
     Vec7 unused;
     scales(command_, cal.command_mean, cal.command_std, config, cal.command_scale, unused);
-    // The hourly budget is shared by every channel of every joint.
     int channels = kDof;
     if (slowEnabled(config)) channels += kDof;
     if (commandEnabled(config)) channels += kDof;
@@ -261,8 +302,6 @@ Calibration CalibrationRecorder::finalize(const IdsConfig& config, const std::st
     model.kind = StatisticKind::kDifference;
     cal.limit = config.detector.limit_override > 0.0
                     ? config.detector.limit_override
-                    // Fixed seeds (7 and 11): the same settings
-                    // always give the same limits.
                     : selectLimit(model, target, params::calibration::simulated_hours,
                                   params::calibration::seed_limit);
     model.kind = StatisticKind::kSlow;

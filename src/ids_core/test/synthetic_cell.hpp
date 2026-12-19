@@ -1,12 +1,13 @@
-// =============================================================================
-//  synthetic_cell.hpp - a simulated robot cell without Gazebo
-// -----------------------------------------------------------------------------
-//  A Pinocchio plant at 4 kHz, the real control law at 1 kHz, encoder noise, friction
-//  that wears, and optional attacks (setpoint step, setpoint ramp, torque bias). It
-//  feeds the real IdsPipeline, so detection, attribution and false alarms can be tested
-//  in seconds on any machine. Limitation: it uses the same URDF as the IDS, so it has
-//  no model mismatch; Gazebo runs test that.
-// =============================================================================
+/**
+ * @file synthetic_cell.hpp
+ * What:  A simulated robot cell without Gazebo: a Pinocchio plant at 4 kHz, the real control law at
+ *        1 kHz, encoder noise, friction that wears, and optional attacks (setpoint step, setpoint
+ *        ramp, torque bias). It feeds the real IdsPipeline, so detection, attribution and false
+ *        alarms can be tested in seconds on any machine. Limitation: it uses the same URDF as the
+ *        IDS, so it has no model mismatch; the Gazebo runs test that.
+ * Core:  AttackKind, Attack, CellConfig, SyntheticCell
+ * Shell: none
+ */
 
 #pragma once
 
@@ -23,9 +24,12 @@
 
 namespace ids_core::test {
 
-// Attacks the cell can inject.
+/** Attacks the cell can inject. */
+// TYPED
 enum class AttackKind { kNone, kSetpointStep, kSetpointRamp, kTorqueBias };
 
+/** One attack: kind, joint, magnitude and start time. */
+// TYPED
 struct Attack {
     AttackKind kind = AttackKind::kNone;
     int joint = 0;
@@ -33,7 +37,8 @@ struct Attack {
     double start = 0.0;
 };
 
-// Plant step, controller rate, noise, friction and wear settings.
+/** Plant step, controller rate, noise, friction and wear settings. */
+// TYPED
 struct CellConfig {
     double plant_dt = 0.00025;
     double controller_dt = 0.001;
@@ -52,9 +57,10 @@ struct CellConfig {
     std::uint64_t seed = 1;
 };
 
-// Runs plant, controller and IDS together; records alarms and attribution.
+/** Runs plant, controller and IDS together; records alarms and attribution. */
 class SyntheticCell {
   public:
+    /** Purpose: Builds the plant and controller models and starts on the reference. */
     explicit SyntheticCell(const CellConfig& config = CellConfig{})
         : config_(config),
           plant_(iiwa_control_law::RobotModel::fromUrdfFile(urdfPath())),
@@ -72,16 +78,27 @@ class SyntheticCell {
             static_cast<int>(std::lround(config_.reference_dt / config_.controller_dt));
     }
 
+    /** Purpose: Sets the attack to inject. */
     void setAttack(const Attack& attack) { attack_ = attack; }
-    // Optionally keep every trusted reference the cell sends, so a test can save the run as
-    // arrays and replay it offline (test_replay).
+
+    /**
+     * Purpose: Keeps every trusted reference the cell sends, so a test can save the run as arrays
+     * and replay it offline (test_replay).
+     */
     void logReferences(std::vector<iiwa_control_law::ReferenceSample>* log) {
         reference_log_ = log;
     }
+    /** Purpose: The cell's simulated time. */
     double time() const { return static_cast<double>(tick_) * config_.controller_dt; }
+    /** Purpose: The true friction per joint. */
     const Vec7& friction() const { return friction_; }
+    /** Purpose: The true joint positions. */
     const Vec7& position() const { return q_; }
 
+    /**
+     * Purpose: Runs one 10 ms window of plant and controller, feeding references to the IDS, and
+     * returns the measurement.
+     */
     Measurement step(IdsPipeline& ids) {
         Measurement m;
         for (int c = 0; c < ticks_per_sample_; ++c) {
@@ -127,10 +144,12 @@ class SyntheticCell {
     }
 
   private:
+    /** Purpose: Tells whether t lies in [from, to). */
     static bool within(double from, double to, double t) {
         return from >= 0.0 && t >= from - 1e-9 && (to < 0.0 || t < to - 1e-9);
     }
 
+    /** Purpose: Adds or removes the payload on a model. */
     void carry(iiwa_control_law::RobotModel& model, bool& carrying, bool wanted) {
         if (wanted == carrying) return;
         iiwa_control_law::Payload p = iiwa_control_law::defaultPayload();
@@ -139,10 +158,12 @@ class SyntheticCell {
         carrying = wanted;
     }
 
+    /** Purpose: Tells whether an attack of this kind is active at t. */
     bool active(AttackKind kind, double t) const {
         return attack_.kind == kind && t >= attack_.start - 1e-9;
     }
 
+    /** Purpose: Applies a setpoint attack to a reference sample, as a MitM would. */
     iiwa_control_law::ReferenceSample intercept(const iiwa_control_law::ReferenceSample& s) const {
         iiwa_control_law::ReferenceSample out = s;
         if (active(AttackKind::kSetpointStep, s.stamp)) {
@@ -155,6 +176,7 @@ class SyntheticCell {
         return out;
     }
 
+    /** Purpose: Adds encoder rounding and velocity noise to the true state. */
     void sense(Vec7& qm, Vec7& vm) {
         const double res = config_.position_resolution;
         for (int i = 0; i < kDof; ++i) {

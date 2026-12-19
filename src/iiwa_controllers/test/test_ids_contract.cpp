@@ -1,12 +1,12 @@
-// =============================================================================
-//  test_ids_contract.cpp - the controller and the IDS agree
-// -----------------------------------------------------------------------------
-//  The real controller logic, encoder model and a Pinocchio plant with friction feed
-//  the real IDS with ROS-like messages. Proves the interface between them: no false
-//  alarm in normal tracking, and a setpoint MitM on each joint is detected within
-//  100 ms on that joint, halts the arm, and tracking resumes after a reset without a
-//  new alarm (B6).
-// =============================================================================
+/**
+ * @file test_ids_contract.cpp
+ * What:  Tests that the controller and the IDS agree. The real controller logic, encoder model and
+ *        a Pinocchio plant with friction feed the real IDS with ROS-like messages: no false alarm
+ *        in normal tracking, and a setpoint MitM on each joint is detected within 100 ms on that
+ *        joint, halts the arm, and tracking resumes after a reset without a new alarm (B6).
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -26,9 +26,10 @@ using iiwa_controllers::TrackingCore;
 
 namespace {
 
-// Plant + controller + IDS, wired like the ROS system.
+/** Plant, controller, encoder and IDS wired as in the cell. */
 class Cell {
   public:
+    /** Purpose: Builds the cell at the home pose. */
     Cell(const TrackingConfig& config, std::uint64_t seed)
         : plant_(iiwa_controllers::test::iiwaModel()),
           controller_(iiwa_controllers::test::iiwaModel()),
@@ -39,13 +40,16 @@ class Cell {
         friction_ << 4.0, 4.0, 2.0, 2.0, 0.4, 0.2, 0.1;
     }
 
+    /** Purpose: Starts a setpoint offset on one joint. */
     void attack(int joint, double offset) {
         attack_joint_ = joint;
         attack_offset_ = offset;
     }
 
+    /** Purpose: Sets the alarm input of the controller. */
     void alarm(bool on) { alarm_ = on; }
 
+    /** Purpose: Runs one window and feeds the IDS. */
     ids_core::Measurement step(ids_core::IdsPipeline& ids) {
         ids_core::Measurement m;
         for (int c = 0; c < 10; ++c) {
@@ -96,6 +100,7 @@ class Cell {
     bool alarm_ = false;
 };
 
+/** Purpose: A shared calibration made on nominal tracking. */
 const ids_core::Calibration& calibration() {
     static const ids_core::Calibration cal = [] {
         ids_core::IdsPipeline ids(ids_core::IdsConfig{}, iiwa_controllers::test::iiwaUrdf());
@@ -112,7 +117,7 @@ const ids_core::Calibration& calibration() {
 
 }  // namespace
 
-// Normal operation: no alarm.
+/** Purpose: Checks nominal tracking with constant friction raises no alarm. */
 TEST(ControllerIdsContract, NominalTrackingWithConstantFrictionRaisesNoAlarm) {
     ids_core::IdsPipeline ids(ids_core::IdsConfig{}, iiwa_controllers::test::iiwaUrdf());
     ids.arm(calibration());
@@ -130,7 +135,7 @@ TEST(ControllerIdsContract, NominalTrackingWithConstantFrictionRaisesNoAlarm) {
     EXPECT_EQ(alarms, 0);
 }
 
-// Attack -> detect -> halt -> reset -> resume, on all 7 joints.
+/** Purpose: Checks setpoint mitm is detected halted and resumed without re alarm. */
 TEST(ControllerIdsContract, SetpointMitmIsDetectedHaltedAndResumedWithoutReAlarm) {
     for (int j = 0; j < 7; ++j) {
         TrackingConfig tc;

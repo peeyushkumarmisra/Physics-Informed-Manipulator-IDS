@@ -1,9 +1,10 @@
-// =============================================================================
-//  test_ekf.cpp - the Kalman filter behaves
-// -----------------------------------------------------------------------------
-//  Disturbance on the right joint, friction learning, gating, rollback, re-sync and the
-//  refinement step.
-// =============================================================================
+/**
+ * @file test_ekf.cpp
+ * What:  Tests that the Kalman filter behaves: disturbance on the right joint, friction learning,
+ *        gating, rollback, re-sync and the refinement step.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -27,7 +28,8 @@ using iiwa_control_law::Vec7;
 
 namespace {
 
-// A small plant + model pair for filter tests.
+/** A model, filter and plant for filter tests. */
+// TYPED
 struct Bench {
     RobotModel truth_robot = RobotModel::fromUrdfFile(ids_core::test::urdfPath());
     RobotModel ids_robot = RobotModel::fromUrdfFile(ids_core::test::urdfPath());
@@ -40,6 +42,7 @@ struct Bench {
     std::mt19937 rng{42};
     double vel_noise = 0.0;
 
+    /** Purpose: Builds the bench at rest. */
     Bench() {
         feeder.until(0.0);
         const auto s = ids_core::test::sinusoidSample(0.0, 0);
@@ -47,11 +50,13 @@ struct Bench {
         truth.v = s.velocity;
     }
 
+    /** Purpose: Advances the plant one window, with an optional disturbance. */
     void advance(double t0, const Vec7* disturbance) {
         feeder.until(t0 + 0.01);
         truth_model.propagate(truth, t0, 10, track, Vec7::Zero(), nullptr, nullptr, disturbance);
     }
 
+    /** Purpose: The plant velocity as measured. */
     Vec7 measuredVelocity() {
         std::normal_distribution<double> n(0.0, vel_noise);
         Vec7 v = truth.v;
@@ -64,7 +69,7 @@ struct Bench {
 
 }  // namespace
 
-// With a perfect model the filter sees nothing.
+/** Purpose: Checks noise free nominal has near zero innovation. */
 TEST(Ekf, NoiseFreeNominalHasNearZeroInnovation) {
     Bench b;
     Ekf ekf(b.ids_model, EkfConfig{}, EstimatorMode::kThesis);
@@ -80,7 +85,7 @@ TEST(Ekf, NoiseFreeNominalHasNearZeroInnovation) {
     EXPECT_LT(max_d, 1e-3);
 }
 
-// A 12 N*m disturbance appears on its joint and barely leaks elsewhere (B1).
+/** Purpose: Checks constant disturbance is recovered on its joint. */
 TEST(Ekf, ConstantDisturbanceIsRecoveredOnItsJoint) {
     Bench b;
     Ekf ekf(b.ids_model, EkfConfig{}, EstimatorMode::kThesis);
@@ -100,7 +105,7 @@ TEST(Ekf, ConstantDisturbanceIsRecoveredOnItsJoint) {
     EXPECT_LT(others.cwiseAbs().maxCoeff(), 1.0);
 }
 
-// Extended mode learns the true friction.
+/** Purpose: Checks extended mode learns viscous friction. */
 TEST(Ekf, ExtendedModeLearnsViscousFriction) {
     Bench b;
     EkfConfig cfg;
@@ -122,7 +127,7 @@ TEST(Ekf, ExtendedModeLearnsViscousFriction) {
     }
 }
 
-// Thesis mode never learns friction (as in the dissertation).
+/** Purpose: Checks thesis mode keeps friction at zero. */
 TEST(Ekf, ThesisModeKeepsFrictionAtZero) {
     Bench b;
     Ekf ekf(b.ids_model, EkfConfig{}, EstimatorMode::kThesis);
@@ -136,7 +141,7 @@ TEST(Ekf, ThesisModeKeepsFrictionAtZero) {
     EXPECT_DOUBLE_EQ(ekf.state().b.norm(), 0.0);
 }
 
-// The covariance stays valid over many steps.
+/** Purpose: Checks covariance stays symmetric positive definite. */
 TEST(Ekf, CovarianceStaysSymmetricPositiveDefinite) {
     Bench b;
     b.vel_noise = 1e-3;
@@ -153,7 +158,7 @@ TEST(Ekf, CovarianceStaysSymmetricPositiveDefinite) {
     EXPECT_GT(es.eigenvalues().minCoeff(), 0.0);
 }
 
-// A surprising window does not change friction.
+/** Purpose: Checks nis gate blocks friction updates on outliers. */
 TEST(Ekf, NisGateBlocksFrictionUpdatesOnOutliers) {
     Bench b;
     Ekf ekf(b.ids_model, EkfConfig{}, EstimatorMode::kExtended);
@@ -165,7 +170,7 @@ TEST(Ekf, NisGateBlocksFrictionUpdatesOnOutliers) {
     EXPECT_FALSE(out.friction_updated);
 }
 
-// Rollback restores the earlier estimate exactly.
+/** Purpose: Checks rollback restores earlier friction. */
 TEST(Ekf, RollbackRestoresEarlierFriction) {
     Bench b;
     EkfConfig cfg;
@@ -184,7 +189,7 @@ TEST(Ekf, RollbackRestoresEarlierFriction) {
     EXPECT_LT((ekf.state().b - at_100).norm(), 1e-12);
 }
 
-// Re-sync keeps what was learned about friction.
+/** Purpose: Checks resync moves the state but keeps friction and its covariance. */
 TEST(Ekf, ResyncMovesTheStateButKeepsFrictionAndItsCovariance) {
     Bench b;
     EkfConfig cfg;
@@ -210,7 +215,7 @@ TEST(Ekf, ResyncMovesTheStateButKeepsFrictionAndItsCovariance) {
     EXPECT_DOUBLE_EQ(ekf.covariance()(0, 0), cfg.p0_position);
 }
 
-// Refinement removes cross-talk from large, fast disturbances (B3).
+/** Purpose: Checks refinement removes second order cross talk from fast transients. */
 TEST(Ekf, RefinementRemovesSecondOrderCrossTalkFromFastTransients) {
     auto leak = [](int iterations) {
         Bench b;

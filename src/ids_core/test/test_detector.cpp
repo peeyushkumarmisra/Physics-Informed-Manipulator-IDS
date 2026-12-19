@@ -1,9 +1,10 @@
-// =============================================================================
-//  test_detector.cpp - alarm logic and limit selection
-// -----------------------------------------------------------------------------
-//  Debounce, hysteresis, latch, channel separation, and that the chosen limits really
-//  give the target false-alarm rate.
-// =============================================================================
+/**
+ * @file test_detector.cpp
+ * What:  Tests for the alarm logic and limit selection: debounce, hysteresis, latch, channel
+ *        separation, and that the chosen limits really give the target false-alarm rate.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -17,6 +18,7 @@ using ids_core::Vec7;
 
 namespace {
 
+/** Purpose: A configured detector. */
 Detector make(bool latch = true) {
     DetectorConfig c;
     c.latch = latch;
@@ -25,6 +27,7 @@ Detector make(bool latch = true) {
     return d;
 }
 
+/** Purpose: A statistic vector with one joint set. */
 Vec7 on(int joint, double value) {
     Vec7 v = Vec7::Zero();
     v(joint) = value;
@@ -33,7 +36,7 @@ Vec7 on(int joint, double value) {
 
 }  // namespace
 
-// One or four windows over the limit are not an alarm; five are.
+/** Purpose: Checks needs debounce samples in a row. */
 TEST(Detector, NeedsDebounceSamplesInARow) {
     Detector d = make();
     for (int k = 0; k < 4; ++k) {
@@ -48,7 +51,7 @@ TEST(Detector, NeedsDebounceSamplesInARow) {
     EXPECT_FALSE(out.physics(3));
 }
 
-// One onset per alarm; clears only below half the limit.
+/** Purpose: Checks onset fires once and hysteresis clears. */
 TEST(Detector, OnsetFiresOnceAndHysteresisClears) {
     Detector d = make(false);
     for (int k = 0; k < 5; ++k) d.update(on(0, 5.0), Vec7::Zero(), Vec7::Zero(), true, true);
@@ -60,7 +63,7 @@ TEST(Detector, OnsetFiresOnceAndHysteresisClears) {
     EXPECT_FALSE(d.output().latched);
 }
 
-// A latched alarm stays until reset.
+/** Purpose: Checks latch holds until reset. */
 TEST(Detector, LatchHoldsUntilReset) {
     Detector d = make(true);
     for (int k = 0; k < 5; ++k) d.update(on(5, 9.0), Vec7::Zero(), Vec7::Zero(), true, true);
@@ -71,7 +74,7 @@ TEST(Detector, LatchHoldsUntilReset) {
     EXPECT_FALSE(d.output().latched);
 }
 
-// Channels are independent and can be switched off.
+/** Purpose: Checks slow and command channels are separate and can be disabled. */
 TEST(Detector, SlowAndCommandChannelsAreSeparateAndCanBeDisabled) {
     Detector d = make();
     for (int k = 0; k < 5; ++k) d.update(Vec7::Zero(), on(1, 6.0), on(4, 6.0), false, false);
@@ -81,7 +84,7 @@ TEST(Detector, SlowAndCommandChannelsAreSeparateAndCanBeDisabled) {
     EXPECT_TRUE(d.output().command(4));
 }
 
-// Higher limits and longer debounce mean fewer false alarms.
+/** Purpose: Checks rates fall with limit and debounce. */
 TEST(LimitSelection, RatesFallWithLimitAndDebounce) {
     AlarmModel m;
     const auto r5 = ids_core::falseAlarmRatesPerHour(m, {3.0, 3.5, 4.0}, 2.0, 1);
@@ -92,7 +95,7 @@ TEST(LimitSelection, RatesFallWithLimitAndDebounce) {
     EXPECT_GT(r1[0], r5[0]);
 }
 
-// The chosen limit meets its target on new noise.
+/** Purpose: Checks selected limit meets its target on fresh noise. */
 TEST(LimitSelection, SelectedLimitMeetsItsTargetOnFreshNoise) {
     AlarmModel m;
     const double target = 20.0;
@@ -102,7 +105,7 @@ TEST(LimitSelection, SelectedLimitMeetsItsTargetOnFreshNoise) {
     EXPECT_LT(check, target * 2.0);
 }
 
-// Very small budgets give sensible, higher limits.
+/** Purpose: Checks tiny budgets extrapolate to higher limits. */
 TEST(LimitSelection, TinyBudgetsExtrapolateToHigherLimits) {
     AlarmModel m;
     const double loose = ids_core::selectLimit(m, 10.0, 3.0, 5);

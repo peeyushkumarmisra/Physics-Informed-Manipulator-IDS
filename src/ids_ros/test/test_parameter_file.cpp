@@ -1,10 +1,12 @@
-// =============================================================================
-//  test_parameter_file.cpp - the IDS parameter files load correctly
-// -----------------------------------------------------------------------------
-//  The installed ids.yaml gives the default configuration, ids_thesis.yaml selects the
-//  dissertation design, overrides keep their types, bad input is rejected, and both
-//  file layouts (node section or plain ros__parameters) are accepted.
-// =============================================================================
+/**
+ * @file test_parameter_file.cpp
+ * What:  Tests that the IDS parameter files load correctly: the installed ids.yaml gives the
+ *        default configuration, ids_thesis.yaml selects the dissertation design, overrides keep
+ *        their types, bad input is rejected, and both file layouts (node section or plain
+ *        ros__parameters) are accepted.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -25,8 +27,10 @@ using ids_ros::parseOverride;
 
 namespace {
 
+/** Purpose: Path of an installed config file. */
 std::string config(const char* name) { return std::string(IDS_ROS_CONFIG_DIR) + "/" + name; }
 
+/** Purpose: Writes a temporary YAML file. */
 std::string writeTemp(const char* name, const char* text) {
     const std::string path = ::testing::TempDir() + "/" + name;
     std::ofstream(path) << text;
@@ -35,6 +39,7 @@ std::string writeTemp(const char* name, const char* text) {
 
 }  // namespace
 
+/** Purpose: Checks V2 file gives the default configuration. */
 TEST(ParameterFile, V2FileGivesTheDefaultConfiguration) {
     const auto params = parametersFromFile(config("ids.yaml"));
     EXPECT_FALSE(params.count("run_mode"));
@@ -46,12 +51,14 @@ TEST(ParameterFile, V2FileGivesTheDefaultConfiguration) {
     EXPECT_EQ(ids_core::configSignature(c), ids_core::configSignature(IdsConfig{}));
 }
 
+/** Purpose: Checks thesis file selects the dissertation design. */
 TEST(ParameterFile, ThesisFileSelectsTheDissertationDesign) {
     const IdsConfig c = configFromParameters(parametersFromFile(config("ids_thesis.yaml")));
     EXPECT_EQ(c.input_source, InputSource::kCommandedTorque);
     EXPECT_EQ(c.mode, EstimatorMode::kThesis);
 }
 
+/** Purpose: Checks overrides use the parameter types. */
 TEST(ParameterFile, OverridesUseTheParameterTypes) {
     auto params = parametersFromFile(config("ids.yaml"));
     for (const char* s : {"detector.debounce=7", "ekf.q_friction=1e-7", "detector.latch=false",
@@ -67,6 +74,7 @@ TEST(ParameterFile, OverridesUseTheParameterTypes) {
     EXPECT_DOUBLE_EQ(c.model.gains.kp(6), 7.0);
 }
 
+/** Purpose: Checks bad input is rejected. */
 TEST(ParameterFile, BadInputIsRejected) {
     EXPECT_THROW(parseOverride("detector.debounce"), std::invalid_argument);
     EXPECT_THROW(parseOverride("detector.nonsense=1"), std::invalid_argument);
@@ -79,6 +87,7 @@ TEST(ParameterFile, BadInputIsRejected) {
         std::invalid_argument);
 }
 
+/** Purpose: Checks node sections and plain sections are both accepted. */
 TEST(ParameterFile, NodeSectionsAndPlainSectionsAreBothAccepted) {
     const auto a = parametersFromFile(
         writeTemp("node.yaml", "ids:\n  ros__parameters:\n    ewma:\n      tau_slow: 3.0\n"));

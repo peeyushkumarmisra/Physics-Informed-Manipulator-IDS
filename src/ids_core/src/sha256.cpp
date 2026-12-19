@@ -1,9 +1,9 @@
-// =============================================================================
-//  sha256.cpp - SHA-256 (FIPS 180-4)
-// -----------------------------------------------------------------------------
-//  Standard SHA-256, checked against known test vectors in test_calibration.cpp.
-//  Used only to fingerprint the robot model and IDS settings, not for security.
-// =============================================================================
+/**
+ * @file sha256.cpp
+ * What:  SHA-256 (FIPS 180-4).
+ * Core:  rotr, sha256Hex
+ * Shell: none
+ */
 
 #include "ids_core/sha256.hpp"
 
@@ -27,6 +27,13 @@ constexpr std::array<std::uint32_t, 64> kRound = {
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
 
+/**
+ * Purpose:    Rotates a 32-bit word right.
+ * Input:      x uint32; n int bits, 1..31.
+ * Output:     uint32.
+ * Complexity: O(1).
+ * Hazards:    n = 0 or 32 is undefined behaviour.
+ */
 std::uint32_t rotr(std::uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
 
 }  // namespace

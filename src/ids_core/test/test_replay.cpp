@@ -1,11 +1,12 @@
-// =============================================================================
-//  test_replay.cpp - offline replay on synthetic recordings
-// -----------------------------------------------------------------------------
-//  Records runs from the synthetic cell, then checks: .npy round trip and rejection of
-//  other formats, wrong column counts, a calibration from a recording carries the live
-//  fingerprint, an armed replay of nominal data raises no alarm, and a 0.02 rad setpoint
-//  step on a4 is detected within 0.1 s with a4 as the primary joint.
-// =============================================================================
+/**
+ * @file test_replay.cpp
+ * What:  Tests for the offline replay on synthetic recordings: .npy round trip and rejection of
+ *        other formats, wrong column counts, a calibration from a recording carries the live
+ *        fingerprint, an armed replay of nominal data raises no alarm, and a 0.02 rad setpoint step
+ *        on a4 is detected within 0.1 s with a4 as the primary joint.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -31,6 +32,7 @@ using ids_core::test::SyntheticCell;
 
 namespace {
 
+/** Purpose: Reads the test URDF. */
 std::string urdf() {
     std::ifstream f(ids_core::test::urdfPath());
     std::stringstream ss;
@@ -38,11 +40,14 @@ std::string urdf() {
     return ss.str();
 }
 
+/** Reference and measurement arrays of one synthetic run. */
+// TYPED
 struct Recording {
     Array2 references;
     Array2 measurements;
 };
 
+/** Purpose: Records a synthetic run, optionally with an attack. */
 Recording record(double seconds, std::uint64_t seed, const Attack& attack = Attack{}) {
     IdsPipeline sink(IdsConfig{}, urdf());
     CellConfig cc;
@@ -62,11 +67,13 @@ Recording record(double seconds, std::uint64_t seed, const Attack& attack = Atta
     return rec;
 }
 
+/** Purpose: A shared nominal recording. */
 const Recording& nominal() {
     static const Recording r = record(70.0, 100);
     return r;
 }
 
+/** Purpose: A shared calibrating replay of the nominal recording. */
 const ReplayResult& calibrated() {
     static const ReplayResult r = [] {
         ReplayOptions o;
@@ -78,6 +85,7 @@ const ReplayResult& calibrated() {
     return r;
 }
 
+/** Purpose: Rows where a replay output starts an alarm. */
 std::vector<std::size_t> onsets(const Array2& w) {
     std::vector<std::size_t> rows;
     for (std::size_t i = 0; i < w.rows; ++i) {
@@ -90,6 +98,7 @@ std::vector<std::size_t> onsets(const Array2& w) {
 
 }  // namespace
 
+/** Purpose: Checks round trip keeps shape and values. */
 TEST(Npy, RoundTripKeepsShapeAndValues) {
     Array2 a;
     a.rows = 3;
@@ -106,6 +115,7 @@ TEST(Npy, RoundTripKeepsShapeAndValues) {
     std::remove(path.c_str());
 }
 
+/** Purpose: Checks rejects files that are not float 64 matrices. */
 TEST(Npy, RejectsFilesThatAreNotFloat64Matrices) {
     const std::string path = ::testing::TempDir() + "/not_npy.npy";
     std::ofstream(path) << "hello";
@@ -114,6 +124,7 @@ TEST(Npy, RejectsFilesThatAreNotFloat64Matrices) {
     std::remove(path.c_str());
 }
 
+/** Purpose: Checks rejects arrays with the wrong columns. */
 TEST(Replay, RejectsArraysWithTheWrongColumns) {
     Array2 bad;
     bad.cols = 3;
@@ -124,6 +135,7 @@ TEST(Replay, RejectsArraysWithTheWrongColumns) {
                  std::runtime_error);
 }
 
+/** Purpose: Checks calibrates from a recording with the live fingerprint. */
 TEST(Replay, CalibratesFromARecordingWithTheLiveFingerprint) {
     const ReplayResult& r = calibrated();
     ASSERT_TRUE(r.calibrated);
@@ -138,6 +150,7 @@ TEST(Replay, CalibratesFromARecordingWithTheLiveFingerprint) {
                  std::runtime_error);
 }
 
+/** Purpose: Checks armed replay of nominal data raises no alarm. */
 TEST(Replay, ArmedReplayOfNominalDataRaisesNoAlarm) {
     ReplayOptions o;
     o.warmup = 0.0;
@@ -150,6 +163,7 @@ TEST(Replay, ArmedReplayOfNominalDataRaisesNoAlarm) {
     EXPECT_EQ(r.windows.at(r.windows.rows - 1, 1), 2.0);
 }
 
+/** Purpose: Checks armed replay detects a setpoint step on the attacked joint. */
 TEST(Replay, ArmedReplayDetectsASetpointStepOnTheAttackedJoint) {
     Attack a;
     a.kind = AttackKind::kSetpointStep;

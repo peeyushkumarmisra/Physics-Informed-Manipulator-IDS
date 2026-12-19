@@ -1,8 +1,10 @@
-// =============================================================================
-//  test_conversions.cpp - message conversions are exact
-// -----------------------------------------------------------------------------
-//  Uses plain structs shaped like the generated messages, so it runs without ROS.
-// =============================================================================
+/**
+ * @file test_conversions.cpp
+ * What:  Tests that message conversions are exact, with plain structs shaped like the generated
+ *        messages, so it runs without ROS.
+ * Core:  none
+ * Shell: GTest cases and fake messages
+ */
 
 #include <gtest/gtest.h>
 
@@ -13,6 +15,8 @@
 
 namespace {
 
+/** Plain struct shaped like JointReference. */
+// TYPED
 struct FakeReference {
     std::uint64_t seq = 0;
     std::array<double, 7> position{};
@@ -22,6 +26,8 @@ struct FakeReference {
     double payload_mass = 0.0;
 };
 
+/** Plain struct shaped like JointMeasurement. */
+// TYPED
 struct FakeMeasurement {
     std::array<double, 7> position{};
     std::array<double, 7> velocity{};
@@ -30,6 +36,8 @@ struct FakeMeasurement {
     bool halted = false;
 };
 
+/** Plain struct shaped like IdsStatus. */
+// TYPED
 struct FakeStatus {
     std::uint8_t mode = 0;
     bool alarm = false;
@@ -50,7 +58,7 @@ struct FakeStatus {
 
 }  // namespace
 
-// Reference message -> sample, field by field.
+/** Purpose: Checks reference message becomes a sample. */
 TEST(Conversions, ReferenceMessageBecomesASample) {
     FakeReference msg;
     msg.seq = 42;
@@ -71,7 +79,7 @@ TEST(Conversions, ReferenceMessageBecomesASample) {
     EXPECT_DOUBLE_EQ(s.payload_mass, 5.0);
 }
 
-// Measurement message -> IDS window, field by field.
+/** Purpose: Checks measurement message becomes a measurement. */
 TEST(Conversions, MeasurementMessageBecomesAMeasurement) {
     FakeMeasurement msg;
     msg.position[2] = 1.5;
@@ -88,7 +96,7 @@ TEST(Conversions, MeasurementMessageBecomesAMeasurement) {
     EXPECT_TRUE(m.halted);
 }
 
-// Every status field is filled.
+/** Purpose: Checks output fills every status field. */
 TEST(Conversions, OutputFillsEveryStatusField) {
     ids_core::IdsOutput out;
     out.mode = ids_core::Mode::kArmed;
@@ -125,7 +133,7 @@ TEST(Conversions, OutputFillsEveryStatusField) {
     EXPECT_DOUBLE_EQ(msg.step_time_us, 215.0);
 }
 
-// No alarm: primary joint is -1.
+/** Purpose: Checks no alarm means no primary joint. */
 TEST(Conversions, NoAlarmMeansNoPrimaryJoint) {
     ids_core::IdsOutput out;
     FakeStatus msg;

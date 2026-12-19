@@ -1,12 +1,13 @@
-// =============================================================================
-//  friction_drift.cpp - Gazebo plugin that makes the joints wear
-// -----------------------------------------------------------------------------
-//  Why it matters: the IDS claims to tell wear from attacks, so the simulation must
-//  really apply wear. In v1 the wear torque never reached the joints (plugin order).
-//  Here, every physics step: friction torque = -b(t) * joint velocity, added to the
-//  controller's torque command, after gz_ros2_control has written it (priority 100).
-//  Ground truth on /sim/friction_truth (100 Hz): 7 coefficients, then 7 applied torques.
-// =============================================================================
+/**
+ * @file friction_drift.cpp
+ * What:  Gazebo plugin that makes the joints wear. The IDS claims to tell wear from attacks, so the
+ *        simulation must really apply wear (in v1 the wear torque never reached the joints because
+ *        of plugin order). Every physics step: friction torque = -b(t) * joint velocity, added to
+ *        the controller's torque command after gz_ros2_control has written it. Ground truth on
+ *        /sim/friction_truth (100 Hz): 7 coefficients, then 7 applied torques.
+ * Core:  none
+ * Shell: FrictionDrift
+ */
 
 #include <gz/msgs/float_v.pb.h>
 
@@ -29,6 +30,7 @@
 
 namespace iiwa_sim {
 
+/** The friction drift system. */
 class FrictionDrift : public gz::sim::System,
                       public gz::sim::ISystemConfigure,
 #ifdef IIWA_SIM_HAS_SYSTEM_PRIORITY
@@ -37,13 +39,26 @@ class FrictionDrift : public gz::sim::System,
                       public gz::sim::ISystemPreUpdate {
   public:
 #ifdef IIWA_SIM_HAS_SYSTEM_PRIORITY
-    // Run after gz_ros2_control (priority 0) in every step (B14).
+    /**
+     * Purpose:    Runs after gz_ros2_control (priority 0) in every step (B14).
+     * Input:      None.
+     * Output:     PriorityType from params.yaml.
+     * Complexity: O(1).
+     * Hazards:    Only built when Gazebo supports system priorities.
+     */
     gz::sim::System::PriorityType ConfigurePriority() override {
         return params::friction_drift::system_priority;
     }
 #endif
 
-    // Read the profile from the plugin's SDF (generated from friction.yaml by xacro).
+    /**
+     * Purpose:    Reads the profile from the plugin's SDF (generated from friction.yaml by xacro),
+     *             finds the joints and asks the physics engine to fill in joint velocities.
+     * Input:      entity; sdf element; ecm EntityComponentManager; event manager.
+     * Output:     None.
+     * Complexity: O(joints).
+     * Hazards:    Logs and does nothing when not attached to a model or a joint is missing.
+     */
     void Configure(const gz::sim::Entity& entity, const std::shared_ptr<const sdf::Element>& sdf,
                    gz::sim::EntityComponentManager& ecm, gz::sim::EventManager&) override {
         const gz::sim::Model model(entity);
@@ -73,7 +88,6 @@ class FrictionDrift : public gz::sim::System,
             channels.push_back(c);
             joints_.push_back(joint);
             names_.push_back(name);
-            // Ask the physics engine to fill in joint velocities.
             if (!ecm.Component<gz::sim::components::JointVelocity>(joint)) {
                 ecm.CreateComponent(joint, gz::sim::components::JointVelocity());
             }
@@ -88,7 +102,18 @@ class FrictionDrift : public gz::sim::System,
         }
     }
 
-    // Every physics step (1 ms).
+    /**
+     * Purpose:    Every physics step (1 ms): adds the friction torque to each joint's force command
+     *             and publishes the ground truth used to evaluate the IDS's friction estimate. A
+     *             joint with no torque command yet (controller not active) gets nothing and no
+     *             command is created: in gz-sim 8 any force command disables the velocity hold that
+     *             keeps the arm up before the controller starts, and creating one made the arm
+     *             collapse (B21).
+     * Input:      info UpdateInfo; ecm EntityComponentManager.
+     * Output:     None.
+     * Complexity: O(joints).
+     * Hazards:    Does nothing while paused or without joints.
+     */
     void PreUpdate(const gz::sim::UpdateInfo& info, gz::sim::EntityComponentManager& ecm) override {
         if (info.paused || joints_.empty()) {
             return;
@@ -98,9 +123,6 @@ class FrictionDrift : public gz::sim::System,
             const auto* velocity = ecm.Component<gz::sim::components::JointVelocity>(joints_[i]);
             const double v = velocity && !velocity->Data().empty() ? velocity->Data()[0] : 0.0;
             auto* command = ecm.Component<gz::sim::components::JointForceCmd>(joints_[i]);
-            // No torque command yet (controller not active): add nothing and never create one.
-            // In gz-sim 8 any force command disables the velocity hold that keeps the arm up
-            // before the controller starts; creating one made the arm collapse (B21).
             if (command == nullptr || command->Data().empty()) {
                 torques_[i] = 0.0;
                 continue;
@@ -110,7 +132,6 @@ class FrictionDrift : public gz::sim::System,
             ecm.SetChanged(joints_[i], gz::sim::components::JointForceCmd::typeId,
                            gz::sim::ComponentState::PeriodicChange);
         }
-        // Publish the ground truth used to evaluate the IDS's friction estimate.
         if (truth_period_ > 0.0 && t + testbed::numerics::eps >= next_truth_) {
             next_truth_ = t + truth_period_;
             gz::msgs::Float_V msg;

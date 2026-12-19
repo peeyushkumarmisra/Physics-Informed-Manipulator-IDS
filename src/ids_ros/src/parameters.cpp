@@ -1,10 +1,12 @@
-// =============================================================================
-//  parameters.cpp - the parameter table and its validation
-// -----------------------------------------------------------------------------
-//  One table maps each parameter name to the IdsConfig field it reads and writes, so
-//  defaults, overrides and the test "every field has one parameter" all use the same
-//  list.
-// =============================================================================
+/**
+ * @file parameters.cpp
+ * What:  The parameter table and its validation. One table maps each parameter name to the
+ *        IdsConfig field it reads and writes, so defaults, overrides and the test "every field has
+ *        one parameter" all use the same list.
+ * Core:  asDouble, asInt, asBool, asString, asList, listOf, vec7Of, real, integer, flag, vector7,
+ *        bindings, defaultParameters, configFromParameters, validateConfig
+ * Shell: none
+ */
 
 #include "ids_ros/parameters.hpp"
 
@@ -24,35 +26,71 @@ using ids_core::IdsConfig;
 using ids_core::InputSource;
 using ids_core::Vec7;
 
-// One parameter: its name, how to read it from the config and how to write it.
+/** One parameter: its name, how to read it from the config and how to write it. */
+// TYPED
 struct Binding {
     std::string name;
     std::function<ParameterValue(const IdsConfig&)> get;
     std::function<void(IdsConfig&, const ParameterValue&)> set;
 };
 
-// Accept integers where numbers are expected (YAML writes 1 for 1.0).
+/**
+ * Purpose:    Reads a number; integers are accepted where numbers are expected (YAML writes 1 for
+ *             1.0).
+ * Input:      name string; v ParameterValue.
+ * Output:     double.
+ * Complexity: O(1).
+ * Hazards:    Throws std::invalid_argument for any other type.
+ */
 double asDouble(const std::string& name, const ParameterValue& v) {
     if (const auto* d = std::get_if<double>(&v)) return *d;
     if (const auto* i = std::get_if<std::int64_t>(&v)) return static_cast<double>(*i);
     throw std::invalid_argument("parameter " + name + " must be a number");
 }
 
+/**
+ * Purpose:    Reads an integer.
+ * Input:      name string; v ParameterValue.
+ * Output:     int64.
+ * Complexity: O(1).
+ * Hazards:    Throws std::invalid_argument for any other type.
+ */
 std::int64_t asInt(const std::string& name, const ParameterValue& v) {
     if (const auto* i = std::get_if<std::int64_t>(&v)) return *i;
     throw std::invalid_argument("parameter " + name + " must be an integer");
 }
 
+/**
+ * Purpose:    Reads a boolean.
+ * Input:      name string; v ParameterValue.
+ * Output:     bool.
+ * Complexity: O(1).
+ * Hazards:    Throws std::invalid_argument for any other type.
+ */
 bool asBool(const std::string& name, const ParameterValue& v) {
     if (const auto* b = std::get_if<bool>(&v)) return *b;
     throw std::invalid_argument("parameter " + name + " must be a boolean");
 }
 
+/**
+ * Purpose:    Reads a string.
+ * Input:      name string; v ParameterValue.
+ * Output:     std::string.
+ * Complexity: O(1).
+ * Hazards:    Throws std::invalid_argument for any other type.
+ */
 std::string asString(const std::string& name, const ParameterValue& v) {
     if (const auto* s = std::get_if<std::string>(&v)) return *s;
     throw std::invalid_argument("parameter " + name + " must be a string");
 }
 
+/**
+ * Purpose:    Reads a list of numbers of a given length.
+ * Input:      name string; v ParameterValue; size size_t.
+ * Output:     vector of double.
+ * Complexity: O(size).
+ * Hazards:    Throws std::invalid_argument for another type or length.
+ */
 std::vector<double> asList(const std::string& name, const ParameterValue& v, std::size_t size) {
     const auto* l = std::get_if<std::vector<double>>(&v);
     if (l == nullptr || l->size() != size) {
@@ -62,16 +100,44 @@ std::vector<double> asList(const std::string& name, const ParameterValue& v, std
     return *l;
 }
 
+/**
+ * Purpose:    A Vec7 as a list of doubles.
+ * Input:      v Vec7.
+ * Output:     vector of 7 double.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 std::vector<double> listOf(const Vec7& v) { return {v.data(), v.data() + ids_core::kDof}; }
 
+/**
+ * Purpose:    A list of doubles as a Vec7.
+ * Input:      l vector of at least 7 double.
+ * Output:     Vec7.
+ * Complexity: O(dof).
+ * Hazards:    No size check; asList checks it first.
+ */
 Vec7 vec7Of(const std::vector<double>& l) { return Eigen::Map<const Vec7>(l.data()); }
 
+/**
+ * Purpose:    Binding for a double field.
+ * Input:      name string; field accessor returning a reference into IdsConfig.
+ * Output:     Binding.
+ * Complexity: O(1).
+ * Hazards:    None.
+ */
 template <class F>
 Binding real(const std::string& name, F field) {
     return {name, [field](const IdsConfig& c) -> ParameterValue { return field(c); },
             [field, name](IdsConfig& c, const ParameterValue& v) { field(c) = asDouble(name, v); }};
 }
 
+/**
+ * Purpose:    Binding for an int field.
+ * Input:      name string; field accessor.
+ * Output:     Binding.
+ * Complexity: O(1).
+ * Hazards:    Values outside int range are truncated.
+ */
 template <class F>
 Binding integer(const std::string& name, F field) {
     return {name,
@@ -83,12 +149,26 @@ Binding integer(const std::string& name, F field) {
             }};
 }
 
+/**
+ * Purpose:    Binding for a bool field.
+ * Input:      name string; field accessor.
+ * Output:     Binding.
+ * Complexity: O(1).
+ * Hazards:    None.
+ */
 template <class F>
 Binding flag(const std::string& name, F field) {
     return {name, [field](const IdsConfig& c) -> ParameterValue { return field(c); },
             [field, name](IdsConfig& c, const ParameterValue& v) { field(c) = asBool(name, v); }};
 }
 
+/**
+ * Purpose:    Binding for a Vec7 field.
+ * Input:      name string; field accessor.
+ * Output:     Binding.
+ * Complexity: O(1).
+ * Hazards:    None.
+ */
 template <class F>
 Binding vector7(const std::string& name, F field) {
     return {name, [field](const IdsConfig& c) -> ParameterValue { return listOf(field(c)); },
@@ -99,7 +179,13 @@ Binding vector7(const std::string& name, F field) {
 
 #define IDS_FIELD(member) [](auto& c) -> auto& { return c.member; }
 
-// The full table: every IDS setting, grouped like config.hpp.
+/**
+ * Purpose:    The full table: every IDS setting, grouped like config.hpp.
+ * Input:      None.
+ * Output:     vector of Binding, built once.
+ * Complexity: O(parameters) on the first call, O(1) after.
+ * Hazards:    A new IdsConfig field needs a row here, or it cannot be set (a test checks this).
+ */
 const std::vector<Binding>& bindings() {
     static const std::vector<Binding> table = {
         {"input_source",
@@ -196,7 +282,15 @@ const std::vector<Binding>& bindings() {
 
 #undef IDS_FIELD
 
+/**
+ * Purpose:    Throws with a message when a check fails.
+ * Input:      ok bool; what message.
+ * Output:     None.
+ * Complexity: O(1).
+ * Hazards:    Throws std::invalid_argument when ok is false.
+ */
 void require(bool ok, const char* what) {
+    // CONTRACT
     if (!ok) {
         throw std::invalid_argument(what);
     }
@@ -204,7 +298,6 @@ void require(bool ok, const char* what) {
 
 }  // namespace
 
-// Defaults declared by the node, taken from IdsConfig itself (one source of truth).
 ParameterMap defaultParameters(const IdsConfig& defaults) {
     ParameterMap out;
     for (const auto& b : bindings()) {
@@ -213,7 +306,6 @@ ParameterMap defaultParameters(const IdsConfig& defaults) {
     return out;
 }
 
-// Apply overrides by name; an unknown name is an error, not ignored.
 IdsConfig configFromParameters(const ParameterMap& values) {
     IdsConfig c;
     const auto& table = bindings();
@@ -229,8 +321,8 @@ IdsConfig configFromParameters(const ParameterMap& values) {
     return c;
 }
 
-// Reject settings that would make the model or the statistics meaningless.
 void validateConfig(const IdsConfig& c) {
+    // CONTRACT
     require(c.nominal_rate_hz > 0.0, "nominal_rate_hz must be positive");
     require(c.max_steps_per_window >= 1, "max_steps_per_window must be at least 1");
     require(c.context_guard >= 0.0, "context_guard must not be negative");

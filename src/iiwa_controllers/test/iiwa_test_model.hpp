@@ -1,9 +1,10 @@
-// =============================================================================
-//  iiwa_test_model.hpp - an iiwa model for controller tests
-// -----------------------------------------------------------------------------
-//  A URDF of the KUKA iiwa 14 embedded in the test, so the controller tests run without
-//  any installed robot description.
-// =============================================================================
+/**
+ * @file iiwa_test_model.hpp
+ * What:  An iiwa model for controller tests: a URDF of the KUKA iiwa 14 embedded in the test, so
+ *        the controller tests run without any installed robot description.
+ * Core:  iiwaUrdf, iiwaModel, homePose, hold, sinusoid
+ * Shell: none
+ */
 
 #pragma once
 
@@ -19,6 +20,7 @@
 
 namespace iiwa_controllers::test {
 
+/** Purpose: The embedded iiwa 14 URDF. */
 inline std::string iiwaUrdf() {
     struct Link {
         double mass;
@@ -71,16 +73,19 @@ inline std::string iiwaUrdf() {
     return u.str();
 }
 
+/** Purpose: The robot model from the embedded URDF. */
 inline iiwa_control_law::RobotModel iiwaModel() {
     return iiwa_control_law::RobotModel::fromUrdfString(iiwaUrdf());
 }
 
+/** Purpose: The home pose. */
 inline iiwa_control_law::Vec7 homePose() {
     iiwa_control_law::Vec7 q;
     q << 0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0;
     return q;
 }
 
+/** Purpose: A reference sample that holds a pose. */
 inline iiwa_control_law::ReferenceSample hold(double t, std::uint64_t seq,
                                               const iiwa_control_law::Vec7& position) {
     iiwa_control_law::ReferenceSample s;
@@ -90,6 +95,7 @@ inline iiwa_control_law::ReferenceSample hold(double t, std::uint64_t seq,
     return s;
 }
 
+/** Purpose: A smooth sinusoidal reference sample at time t. */
 inline iiwa_control_law::ReferenceSample sinusoid(double t, std::uint64_t seq) {
     iiwa_control_law::ReferenceSample s;
     s.stamp = t;

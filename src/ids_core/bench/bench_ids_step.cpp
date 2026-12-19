@@ -1,10 +1,11 @@
-// =============================================================================
-//  bench_ids_step.cpp - how long one IDS window takes
-// -----------------------------------------------------------------------------
-//  Calibrates on a synthetic cell, arms, and times process() over many windows;
-//  prints the median and tail. The budget is 10 ms per window. Run:
-//  `build/ids_core/bench_ids_step [windows]`.
-// =============================================================================
+/**
+ * @file bench_ids_step.cpp
+ * What:  How long one IDS window takes: calibrates on a synthetic cell, arms, and times process()
+ *        over many windows; prints the median and tail against the 10 ms budget. Run
+ *        build/ids_core/bench_ids_step [windows].
+ * Core:  none
+ * Shell: main
+ */
 
 #include <algorithm>
 #include <chrono>
@@ -17,6 +18,10 @@
 #include "ids_core/params.hpp"
 #include "synthetic_cell.hpp"
 
+/**
+ * Purpose: Calibrates, arms and times process() over the given number of windows, then prints the
+ * timing statistics.
+ */
 int main(int argc, char** argv) {
     const int samples = argc > 1 ? std::atoi(argv[1]) : ids_core::params::bench_ids_step::samples;
     std::ifstream f(ids_core::test::urdfPath());

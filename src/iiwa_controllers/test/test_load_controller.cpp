@@ -1,8 +1,10 @@
-// =============================================================================
-//  test_load_controller.cpp - the plugin loads in controller_manager
-// -----------------------------------------------------------------------------
-//  Catches packaging mistakes (plugin XML, exported symbols) that unit tests cannot see.
-// =============================================================================
+/**
+ * @file test_load_controller.cpp
+ * What:  Tests that the plugin loads in controller_manager, catching packaging mistakes (plugin
+ *        XML, exported symbols) that unit tests cannot see.
+ * Core:  none
+ * Shell: GTest cases
+ */
 
 #include <gtest/gtest.h>
 
@@ -11,6 +13,7 @@
 #include <rclcpp/executors/single_threaded_executor.hpp>
 #include <ros2_control_test_assets/descriptions.hpp>
 
+/** Purpose: Checks loads through pluginlib. */
 TEST(LoadReferenceTrackingController, LoadsThroughPluginlib) {
     rclcpp::init(0, nullptr);
     std::shared_ptr<rclcpp::Executor> executor =

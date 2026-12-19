@@ -1,16 +1,15 @@
-// =============================================================================
-//  ids_node.cpp - the IDS node
-// -----------------------------------------------------------------------------
-//  Subscribes: /plc/reference (trusted tap of the PLC stream), /robot/measurement,
-//              /robot_description (once, if no model file is given).
-//  Publishes:  <ns>/status (IdsStatus, one per window), <ns>/alarm (Bool, latched:
-//              late joiners such as the controller get the current state).
-//  Service:    <ns>/reset (clear a latched alarm).
-//  Why it matters: the IDS reads the reference on the trusted side, before the
-//  network the attacker controls, and runs entirely on simulation time, so its
-//  timing matches the controller tick for tick.
-//  Two instances run side by side: /ids (v2) and /ids_thesis (dissertation).
-// =============================================================================
+/**
+ * @file ids_node.cpp
+ * What:  The IDS node. Subscribes to /plc/reference (the trusted tap of the PLC stream),
+ *        /robot/measurement and, if no model file is given, /robot_description (once). Publishes
+ *        <ns>/status (IdsStatus, one per window) and <ns>/alarm (Bool, transient-local so late
+ *        joiners such as the controller get the current state); service <ns>/reset clears a latched
+ *        alarm. The IDS reads the reference on the trusted side, before the network the attacker
+ *        controls, and runs on simulation time, so its timing matches the controller tick for tick.
+ *        Two instances run side by side: /ids (v2) and /ids_thesis (dissertation).
+ * Core:  maskString
+ * Shell: toRos, fromRos, readFile, IdsNode, main
+ */
 
 #include <chrono>
 #include <cstdint>
@@ -42,11 +41,24 @@ using ids_interfaces::msg::IdsStatus;
 using ids_interfaces::msg::JointMeasurement;
 using ids_interfaces::msg::JointReference;
 
-// Small helpers between the ROS parameter types and the ROS-free table.
+/**
+ * Purpose:    A table parameter value as a ROS parameter value.
+ * Input:      v ParameterValue.
+ * Output:     rclcpp::ParameterValue.
+ * Complexity: O(size).
+ * Hazards:    None.
+ */
 rclcpp::ParameterValue toRos(const ParameterValue& v) {
     return std::visit([](const auto& x) { return rclcpp::ParameterValue(x); }, v);
 }
 
+/**
+ * Purpose:    A ROS parameter as a table parameter value; integer arrays become double lists.
+ * Input:      p rclcpp::Parameter.
+ * Output:     ParameterValue.
+ * Complexity: O(size).
+ * Hazards:    Throws std::invalid_argument for other parameter types.
+ */
 ParameterValue fromRos(const rclcpp::Parameter& p) {
     switch (p.get_type()) {
         case rclcpp::ParameterType::PARAMETER_BOOL:
@@ -68,6 +80,13 @@ ParameterValue fromRos(const rclcpp::Parameter& p) {
     }
 }
 
+/**
+ * Purpose:    Reads a model file.
+ * Input:      path string.
+ * Output:     std::string.
+ * Complexity: O(file size).
+ * Hazards:    Throws std::runtime_error when the file cannot be read.
+ */
 std::string readFile(const std::string& path) {
     std::ifstream f(path);
     if (!f) {
@@ -78,7 +97,13 @@ std::string readFile(const std::string& path) {
     return ss.str();
 }
 
-// Joints as a 7-character mask for log lines (a1 first), for example 0001000 = a4.
+/**
+ * Purpose:    Joints as a 7-character mask for log lines, a1 first (0001000 is a4).
+ * Input:      m Mask7.
+ * Output:     std::string.
+ * Complexity: O(dof).
+ * Hazards:    None.
+ */
 std::string maskString(const ids_core::Mask7& m) {
     std::string s;
     for (int i = 0; i < ids_core::kDof; ++i) {
@@ -89,9 +114,21 @@ std::string maskString(const ids_core::Mask7& m) {
 
 }  // namespace
 
-// The node. All work happens in the message callbacks; there is no timer.
+/** The IDS node. All work happens in the message callbacks; there is no timer. */
 class IdsNode : public rclcpp::Node {
   public:
+    /**
+     * Purpose:    Declares the IDS parameters and the node settings (run_mode, calibration_file,
+     *             durations; not part of the fingerprint), creates the topics and the reset
+     *             service, and starts from a model file or waits for /robot_description, the
+     *             description Gazebo spawned. Status and stream topics are reliable, since a lost
+     *             window would leave a gap in the replayed timeline.
+     * Input:      options rclcpp::NodeOptions.
+     * Output:     None.
+     * Complexity: O(parameters).
+     * Hazards:    Throws std::invalid_argument for a bad run_mode, an empty calibration_file or
+     *             invalid IDS parameters.
+     */
     explicit IdsNode(const rclcpp::NodeOptions& options = rclcpp::NodeOptions())
         : Node("ids_node", options) {
         rcl_interfaces::msg::ParameterDescriptor flexible;
@@ -102,7 +139,6 @@ class IdsNode : public rclcpp::Node {
             values[name] = fromRos(get_parameter(name));
         }
         config_ = configFromParameters(values);
-        // Node-level settings (not part of the fingerprint): mode, file, durations.
         run_mode_ = declare_parameter<std::string>("run_mode", "armed");
         calibration_file_ = declare_parameter<std::string>("calibration_file", "");
         calibration_duration_ = declare_parameter<double>("calibration_duration",
@@ -118,11 +154,8 @@ class IdsNode : public rclcpp::Node {
             throw std::invalid_argument("calibration_file must be set");
         }
 
-        // Alarm topic: reliable and transient-local, so a controller that starts later still
-        // receives the current alarm state.
         alarm_pub_ = create_publisher<std_msgs::msg::Bool>(
             "alarm", rclcpp::QoS(1).reliable().transient_local());
-        // One status per window; the evaluation uses these, not the alarm topic.
         status_pub_ = create_publisher<IdsStatus>(
             "status", rclcpp::QoS(testbed::ros::stream_qos_depth).reliable());
         reset_srv_ = create_service<std_srvs::srv::Trigger>(
@@ -130,7 +163,6 @@ class IdsNode : public rclcpp::Node {
                             std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
                 onReset(*response);
             });
-        // Reliable delivery: a lost window would leave a gap in the replayed timeline.
         const auto stream = rclcpp::QoS(testbed::ros::stream_qos_depth).reliable();
         reference_sub_ = create_subscription<JointReference>(
             "/plc/reference", stream,
@@ -139,8 +171,6 @@ class IdsNode : public rclcpp::Node {
             "/robot/measurement", stream,
             [this](JointMeasurement::ConstSharedPtr msg) { onMeasurement(*msg); });
         publishAlarm(false);
-        // The model comes from a file, or from /robot_description (the same description
-        // Gazebo spawned, so the IDS models exactly the simulated arm).
         if (!model_urdf.empty()) {
             start(readFile(model_urdf));
         } else {
@@ -156,12 +186,19 @@ class IdsNode : public rclcpp::Node {
     }
 
   private:
-    // (Re)build the pipeline for a robot description: calibrate, or arm from the file.
-    // Called again when a new run restarts simulation time.
+    /**
+     * Purpose:    Builds the pipeline for a robot description, then calibrates or arms from the
+     *             file. Called again when a new run restarts simulation time; a new run does not
+     *             inherit the previous run's latched alarm (B15).
+     * Input:      urdf string.
+     * Output:     None.
+     * Complexity: O(URDF size).
+     * Hazards:    A model or calibration error puts the node in fault and logs it instead of
+     *             throwing.
+     */
     void start(const std::string& urdf) {
         urdf_ = urdf;
         fault_ = false;
-        // A new run must not inherit the previous run's latched alarm (B15).
         publishAlarm(false);
         have_reference_ = false;
         last_reference_seq_ = 0;
@@ -194,7 +231,14 @@ class IdsNode : public rclcpp::Node {
         }
     }
 
-    // Trusted reference: keep it for the model. Old or repeated sequence numbers are dropped.
+    /**
+     * Purpose:    Keeps a trusted reference for the model; old or repeated sequence numbers are
+     *             dropped.
+     * Input:      msg JointReference.
+     * Output:     None.
+     * Complexity: O(1).
+     * Hazards:    Ignored until the pipeline exists.
+     */
     void onReference(const JointReference& msg) {
         if (!pipeline_) {
             return;
@@ -211,20 +255,27 @@ class IdsNode : public rclcpp::Node {
         last_reference_seq_ = msg.seq;
     }
 
-    // One measurement = one IDS window: process it, publish the status, update the alarm.
+    /**
+     * Purpose:    One measurement is one IDS window: process it, publish the status and update the
+     *             alarm (true while alarming or latched). Simulation time going backwards means a
+     *             new run, and the IDS is rebuilt; windows in the start-up warm-up after the first
+     *             reference are skipped.
+     * Input:      msg JointMeasurement.
+     * Output:     None.
+     * Complexity: One pipeline window.
+     * Hazards:    Ignored until the first reference arrives.
+     */
     void onMeasurement(const JointMeasurement& msg) {
         if (!pipeline_ || !have_reference_) {
             return;
         }
         const double stamp = rclcpp::Time(msg.header.stamp).seconds();
-        // Simulation time went backwards: a new run started. Rebuild the IDS from scratch.
         if (last_stamp_ >= 0.0 && stamp < last_stamp_ - 1.0) {
             RCLCPP_WARN(get_logger(), "sim time jumped back by %.2f s; restarting the IDS",
                         last_stamp_ - stamp);
             start(urdf_);
             return;
         }
-        // Skip the start-up warm-up after the first reference.
         if (stamp < first_reference_stamp_ + warmup_) {
             return;
         }
@@ -248,7 +299,6 @@ class IdsNode : public rclcpp::Node {
             handleCalibration(stamp);
             return;
         }
-        // The alarm topic is true while alarming or latched.
         const bool alarm = out.alarm || out.latched;
         if (alarm && !alarm_state_) {
             RCLCPP_WARN(get_logger(),
@@ -261,8 +311,15 @@ class IdsNode : public rclcpp::Node {
         }
     }
 
-    // After calibration_duration of sim time: compute the calibration, save it, then
-    // optionally arm or exit (the calibration launch exits).
+    /**
+     * Purpose:    After calibration_duration of simulation time: computes the calibration, saves
+     *             it, then arms or exits as configured (the calibration launch exits).
+     * Input:      stamp double s.
+     * Output:     None.
+     * Complexity: O(samples) plus the limit simulation, once.
+     * Hazards:    A calibration or save error is logged and puts the node in fault; exiting shuts
+     *             rclcpp down.
+     */
     void handleCalibration(double stamp) {
         if (calibration_first_stamp_ < 0.0) {
             calibration_first_stamp_ = stamp;
@@ -294,7 +351,13 @@ class IdsNode : public rclcpp::Node {
         }
     }
 
-    // Operator reset: clear the alarm and restart detection after the warm-up.
+    /**
+     * Purpose:    Operator reset: clears the alarm and restarts detection after the warm-up.
+     * Input:      response Trigger response, filled.
+     * Output:     None.
+     * Complexity: O(dof).
+     * Hazards:    Refused unless armed.
+     */
     void onReset(std_srvs::srv::Trigger::Response& response) {
         if (!pipeline_ || pipeline_->mode() != ids_core::Mode::kArmed) {
             response.success = false;
@@ -308,7 +371,13 @@ class IdsNode : public rclcpp::Node {
         RCLCPP_INFO(get_logger(), "alarm reset");
     }
 
-    // Publish only changes; remember the current state.
+    /**
+     * Purpose:    Publishes the alarm state and remembers it.
+     * Input:      alarm bool.
+     * Output:     None.
+     * Complexity: O(1).
+     * Hazards:    None.
+     */
     void publishAlarm(bool alarm) {
         alarm_state_ = alarm;
         std_msgs::msg::Bool msg;
@@ -342,7 +411,14 @@ class IdsNode : public rclcpp::Node {
 
 }  // namespace ids_ros
 
-// Exceptions at start-up (bad parameters, missing file) end the node with a clear error.
+/**
+ * Purpose:    Runs the node; exceptions at start-up (bad parameters, missing file) end it with a
+ *             clear error.
+ * Input:      argc, argv.
+ * Output:     int exit code, 1 after an exception.
+ * Complexity: Runs until shutdown.
+ * Hazards:    None.
+ */
 int main(int argc, char** argv) {
     rclcpp::init(argc, argv);
     int code = 0;

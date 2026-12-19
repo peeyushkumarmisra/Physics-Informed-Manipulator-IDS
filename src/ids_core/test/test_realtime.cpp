@@ -1,10 +1,12 @@
-// =============================================================================
-//  test_realtime.cpp - no memory allocation while armed
-// -----------------------------------------------------------------------------
-//  Counts every heap allocation (operator new is replaced). Armed processing,
-//  alarm onset, rollback, reset and reference intake must allocate nothing: heap
-//  allocation has unbounded time and is not allowed in a 10 ms real-time loop.
-// =============================================================================
+/**
+ * @file test_realtime.cpp
+ * What:  Tests that nothing allocates while armed. Every heap allocation is counted (operator new
+ *        is replaced); armed processing, alarm onset, rollback, reset and reference intake must
+ *        allocate nothing, because heap allocation has unbounded time and is not allowed in a 10 ms
+ *        real-time loop.
+ * Core:  none
+ * Shell: GTest cases, helpers and the replaced allocation operators
+ */
 
 #include <gtest/gtest.h>
 
@@ -22,6 +24,9 @@ namespace {
 std::atomic<long> g_allocations{0};
 std::atomic<bool> g_counting{false};
 
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates with the requested alignment.
+ */
 void* allocate(std::size_t n, std::size_t alignment) {
     if (g_counting.load(std::memory_order_relaxed)) {
         g_allocations.fetch_add(1, std::memory_order_relaxed);
@@ -37,6 +42,7 @@ void* allocate(std::size_t n, std::size_t alignment) {
     return p;
 }
 
+/** Purpose: Reads the test URDF. */
 std::string urdf() {
     std::ifstream f(ids_core::test::urdfPath());
     std::stringstream ss;
@@ -46,24 +52,51 @@ std::string urdf() {
 
 }  // namespace
 
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new(std::size_t n) { return allocate(n, alignof(std::max_align_t)); }
+
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new[](std::size_t n) { return allocate(n, alignof(std::max_align_t)); }
+
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new(std::size_t n, std::align_val_t a) {
     return allocate(n, static_cast<std::size_t>(a));
 }
+
+/**
+ * Purpose: Counts the allocation while counting is on, then allocates (replaces the global
+ * operator).
+ */
 void* operator new[](std::size_t n, std::align_val_t a) {
     return allocate(n, static_cast<std::size_t>(a));
 }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p, std::align_val_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p, std::align_val_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete(void* p, std::size_t, std::align_val_t) noexcept { std::free(p); }
+/** Purpose: Frees memory from the replaced operator new. */
 void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { std::free(p); }
 
-// The real-time path allocates nothing.
+/** Purpose: Checks armed processing and reference intake never allocate. */
 TEST(Realtime, ArmedProcessingAndReferenceIntakeNeverAllocate) {
     ids_core::IdsConfig cfg;
     ids_core::IdsPipeline ids(cfg, urdf());
@@ -99,7 +132,7 @@ TEST(Realtime, ArmedProcessingAndReferenceIntakeNeverAllocate) {
 
 std::vector<int>* g_sink = nullptr;
 
-// Self-check: the counter does see allocations.
+/** Purpose: Checks allocation counter sees allocations. */
 TEST(Realtime, AllocationCounterSeesAllocations) {
     g_allocations = 0;
     g_counting = true;

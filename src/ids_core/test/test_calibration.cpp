@@ -1,9 +1,10 @@
-// =============================================================================
-//  test_calibration.cpp - fingerprint and calibration file
-// -----------------------------------------------------------------------------
-//  SHA-256 vectors, what the fingerprint must and must not react to, file round trip,
-//  and the recorder's statistics.
-// =============================================================================
+/**
+ * @file test_calibration.cpp
+ * What:  Tests for the fingerprint and the calibration file: SHA-256 vectors, what the fingerprint
+ *        must and must not react to, the file round trip, and the recorder's statistics.
+ * Core:  none
+ * Shell: GTest cases and helpers
+ */
 
 #include <gtest/gtest.h>
 
@@ -23,6 +24,7 @@ using ids_core::Vec7;
 
 namespace {
 
+/** Purpose: Reads the test URDF. */
 std::string urdf() {
     std::ifstream f(ids_core::test::urdfPath());
     std::stringstream ss;
@@ -30,6 +32,7 @@ std::string urdf() {
     return ss.str();
 }
 
+/** Purpose: Replaces one occurrence of a text, failing the test when it is missing. */
 std::string replaceOnce(std::string text, const std::string& from, const std::string& to) {
     const std::size_t at = text.find(from);
     EXPECT_NE(at, std::string::npos) << from;
@@ -39,7 +42,7 @@ std::string replaceOnce(std::string text, const std::string& from, const std::st
 
 }  // namespace
 
-// SHA-256 matches the published test vectors.
+/** Purpose: Checks known vectors. */
 TEST(Sha256, KnownVectors) {
     EXPECT_EQ(ids_core::sha256Hex(""),
               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
@@ -48,7 +51,7 @@ TEST(Sha256, KnownVectors) {
     EXPECT_EQ(ids_core::sha256Hex(std::string(1000, 'a')).size(), 64u);
 }
 
-// Changing the model, gains or detector settings changes the fingerprint.
+/** Purpose: Checks changes with model gains and detector settings. */
 TEST(Fingerprint, ChangesWithModelGainsAndDetectorSettings) {
     const std::string u = urdf();
     IdsConfig c;
@@ -66,7 +69,7 @@ TEST(Fingerprint, ChangesWithModelGainsAndDetectorSettings) {
                         replaceOnce(u, "<axis xyz=\"0 -1 0\" />", "<axis xyz=\"0 1 0\" />"), c));
 }
 
-// Formatting and simulator-only tags do not (B8).
+/** Purpose: Checks ignores formatting and simulator only elements. */
 TEST(Fingerprint, IgnoresFormattingAndSimulatorOnlyElements) {
     const std::string u = urdf();
     const IdsConfig c;
@@ -80,7 +83,7 @@ TEST(Fingerprint, IgnoresFormattingAndSimulatorOnlyElements) {
     EXPECT_EQ(base, ids_core::computeFingerprint(sim, c));
 }
 
-// A saved calibration loads back identically.
+/** Purpose: Checks save and load round trip. */
 TEST(Calibration, SaveAndLoadRoundTrip) {
     Calibration cal;
     cal.fingerprint = "abc123";
@@ -102,7 +105,7 @@ TEST(Calibration, SaveAndLoadRoundTrip) {
     std::remove(path.c_str());
 }
 
-// Means, spreads and limits come out as expected.
+/** Purpose: Checks recorder estimates moments and picks limits. */
 TEST(Calibration, RecorderEstimatesMomentsAndPicksLimits) {
     IdsConfig c;
     CalibrationRecorder rec;
