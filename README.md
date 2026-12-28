@@ -2,9 +2,19 @@
 
 [![CI](https://github.com/peeyushkumarmisra/physics-informed-manipulator-ids/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/peeyushkumarmisra/physics-informed-manipulator-ids/actions/workflows/ci.yml)
 
+Built by Piyush Mishra. Building robots? [Message me on LinkedIn](https://www.linkedin.com/in/pkm29).
+
 Detects False Data Injection Attacks (FDIA) on a 7-DOF KUKA LBR iiwa running ROS 2, and is designed to tell them apart from slow mechanical wear. MSc Robotics dissertation (University of Bristol, 2026); this branch holds the submitted v1.0 code.
 
 ![Combined experiment: residual, dual EWMA, adaptive threshold and detected attacks](exp_combined.png)
+
+## The tripwire
+
+A momentum observer works out the torque that the arm's physics can't explain. When it jumps, the alarm goes off, about 25 ms after the attack starts.
+
+[![Tripwire 5 of 5. AI proposes, physics checks, robot acts, sensors report. This project asks: Is the joint data tampered with?](docs/tripwire.png)](https://github.com/peeyushkumarmisra)
+
+One of five projects that guard the same loop: [Packing](https://github.com/peeyushkumarmisra/Physics-Aware-VLM-Packing) · [VLA](https://github.com/peeyushkumarmisra/VLA-Visual-Haptics) · [Ten controllers](https://github.com/peeyushkumarmisra/Fault-Tolerant-Controllers-Broken-Elbow) · [Navigation](https://github.com/peeyushkumarmisra/Autonomous-Navigation-Security) · **Dissertation**
 
 ## Problem
 A man-in-the-middle on an internal ROS 2 network can bias joint telemetry. Static residual thresholds age badly: as joints wear, the normal residual drifts upward, operators widen the threshold, and attacks slip through.
