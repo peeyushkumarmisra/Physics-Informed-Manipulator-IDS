@@ -1,5 +1,7 @@
 # Physics-Informed Intrusion Detection for Industrial Manipulators
 
+[![CI](https://github.com/peeyushkumarmisra/physics-informed-manipulator-ids/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/peeyushkumarmisra/physics-informed-manipulator-ids/actions/workflows/ci.yml)
+
 Detects False Data Injection Attacks (FDIA) on a 7-DOF KUKA LBR iiwa running ROS 2, and is designed to tell them apart from slow mechanical wear. MSc Robotics dissertation (University of Bristol, 2026); this branch holds the submitted v1.0 code.
 
 ![Combined experiment: residual, dual EWMA, adaptive threshold and detected attacks](exp_combined.png)
