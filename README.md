@@ -25,6 +25,14 @@ v1.4 adds ten attack kinds, an attacker who hides the torque evidence, sweeps, a
 > [!NOTE]
 > **v2.0 (branch `v2.0`)** rewires the cell onto Modbus TCP with an OpenPLC soft-PLC and a 7-container network (see [docs/v2.0.md](docs/v2.0.md)). Every module is implemented and unit-tested, and the PLC program is verified against the real OpenPLC runtime, but the full Gazebo + Docker run has not been executed yet, so v2.0 cell results are "implemented, unit-tested, not run in simulation".
 
+## The tripwire
+
+A momentum observer works out the torque that the arm's physics can't explain. When it jumps, the alarm goes off, about 25 ms after the attack starts.
+
+[![Tripwire 5 of 5. AI proposes, physics checks, robot acts, sensors report. This project asks: Is the joint data tampered with?](docs/tripwire.png)](https://github.com/peeyushkumarmisra)
+
+One of five projects that guard the same loop: [Packing](https://github.com/peeyushkumarmisra/Physics-Aware-VLM-Packing) · [VLA](https://github.com/peeyushkumarmisra/VLA-Visual-Haptics) · [Ten controllers](https://github.com/peeyushkumarmisra/Fault-Tolerant-Controllers-Broken-Elbow) · [Navigation](https://github.com/peeyushkumarmisra/Autonomous-Navigation-Security) · **Dissertation**
+
 ## Quick start
 
 ```bash
