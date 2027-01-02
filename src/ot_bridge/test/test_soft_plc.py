@@ -9,12 +9,7 @@ import numpy as np
 
 from ids_experiments.sequencer import shuttle_program
 from ot_bridge.modbus_io import LocalStore, read_command
-from ot_bridge.modbus_map import (
-    COIL_IDS_ALARM,
-    COIL_SAFE_STOP,
-    COMMAND_REGISTERS,
-    REG_RUN_REQUEST,
-)
+from ot_bridge.modbus_map import COIL_IDS_ALARM, COIL_SAFE_STOP, COMMAND_REGISTERS, REG_RUN_REQUEST
 from ot_bridge.soft_plc import PlcCore
 
 START = np.array([0.0, 0.5, 0.0, -1.2, 0.0, 0.8, 0.0])
