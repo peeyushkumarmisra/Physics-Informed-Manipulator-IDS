@@ -12,7 +12,7 @@ them for oversights.
   coding preferences treat language/toolchain versions as fixed within a project, so v2.0 does not
   bump it.
 - **Git LFS and the final tag/branch plan are deferred to release.** The v2.0.0 tag, the merge to
-  `main` and the branch clean-up are release steps. There is no `legacy/v1` branch: `original_code`
+  `main` and the branch clean-up are release steps. There is no `legacy/v1` branch: `original-dissertation`
   keeps the dissertation code.
 
 ## Alternatives

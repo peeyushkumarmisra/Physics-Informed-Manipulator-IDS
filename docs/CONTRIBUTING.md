@@ -4,10 +4,10 @@ Thank you for helping. This project is a research testbed: a change is only usef
 
 ## Branches and releases
 
-- `main` and `original_code` are the only permanent branches. `main` holds the current code. `original_code` holds the dissertation code as submitted and is never changed.
+- `main` and `original-dissertation` are the only permanent branches. `main` holds the current code. `original-dissertation` holds the dissertation code as submitted and is never changed.
 - Each new attack gets a short branch from `main`, such as `attack/<name>`. When CI is green it is merged into `main` and deleted. It gets no new tag or version.
 - Releases are tags: `v1.0.0`, `v1.2.0`, `v1.4.0`, `v1.6.0` and `v2.0.0`. Tags are never moved. v1.8 has no tag of its own; its work is part of v2.0.0.
-- `v1.0.0` is the same commit as `original_code`.
+- `v1.0.0` is the same commit as `original-dissertation`.
 - Every release has a short spec, an implementation, a test phase in Gazebo (at least the regression set in `docs/TESTING.md`), and documentation. Record what changed in `CHANGELOG.md`.
 
 ## Environment
