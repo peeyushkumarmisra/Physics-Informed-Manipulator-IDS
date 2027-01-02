@@ -9,9 +9,9 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ## [2.0.0] - not released yet
 
-**The cell goes Modbus.** The command path moves off DDS onto Modbus TCP: an OpenPLC soft-PLC steps the program and serves a Modbus map, the robot reads it over a control network the attacker can sit on, and the IDS keeps its trusted view on a separate monitor network. The IDS maths, EKF and `model.reference_latency` (0.0) are unchanged. Every module is implemented and unit-tested (349 tests), the PLC program is verified against the real OpenPLC runtime, and the full 7-container Gazebo + Docker run is the combined user test pass. Details: [`docs/v2.0.md`](v2.0.md).
+**The cell goes Modbus.** The command path moves off DDS onto Modbus TCP: an OpenPLC soft-PLC steps the program and serves a Modbus map, the robot reads it over a control network the attacker can sit on, and the IDS keeps its trusted view on a separate monitor network. The IDS maths, EKF and `model.reference_latency` (0.0) are unchanged. Every module is implemented and unit-tested, the PLC program is verified against the real OpenPLC runtime, and the full 7-container Gazebo + Docker run is the combined user test pass. Details: [`docs/v2.0.md`](v2.0.md).
 
-> **Not yet run in simulation.** Every cell-level result waits on `USER_TEST_PLAN.md`; until then it is labelled "implemented, unit-tested, not run in simulation".
+> **Not yet run in simulation.** Every cell-level result waits on [`USER_TEST_PLAN.md`](USER_TEST_PLAN.md); until then it is labelled "implemented, unit-tested, not run in simulation". Three known problems must be fixed first: [`docs/v2.0.md`, section 9](v2.0.md#9-problems-to-fix-before-the-first-full-run).
 
 ### Added
 

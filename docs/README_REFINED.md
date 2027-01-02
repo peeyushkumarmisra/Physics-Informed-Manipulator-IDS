@@ -396,7 +396,7 @@ docker compose build robot ids     # builds the two images
 docker compose up -d robot ids     # start both containers
 ```
 
-These commands use `main`. For the exact v1.4 code, run `git checkout v1.4.0` and follow the `README_REFINED.md` in that tag.
+These commands build `main`. For the v1.4 code this document describes, run `git checkout v1.4.0` before `docker compose build`.
 
 **Build the workspace inside each container:**
 

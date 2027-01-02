@@ -6,7 +6,7 @@
 [![ROS 2](https://img.shields.io/badge/ROS%202-Jazzy-22314E)](https://docs.ros.org/en/jazzy/)
 [![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)](https://gazebosim.org/)
 [![Licence](https://img.shields.io/badge/Licence-AGPL--3.0--only-blue)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v2.0.0-success)](docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0-informational)](docs/CHANGELOG.md)
 
 This is v2.0.0, a rebuild and extension of my MSc dissertation. The original submitted code is release [v1.0.0](https://github.com/peeyushkumarmisra/Physics-Informed-Manipulator-IDS/releases/tag/v1.0.0). Its results and known limits are in the [v1.0 README](https://github.com/peeyushkumarmisra/Physics-Informed-Manipulator-IDS/blob/17f971785e7fa4302cd4112bc2adad52f51c7b1e/README.md).
 
@@ -19,7 +19,7 @@ The detector reads the PLC's commands over a separate, trusted network. It works
 v2.0.0 moves the cell to Modbus TCP, with an OpenPLC controller and 7 containers. [How it works](docs/ARCHITECTURE.md) and [the maths](docs/README_REFINED.md#10-algorithms--implementation-decisions) are in the docs.
 
 > [!NOTE]
-> The v2.0.0 cell is implemented, unit-tested, not run in simulation. The results below come from v1.4 and v1.6.
+> The v2.0.0 cell is implemented, unit-tested, not run in simulation. Its results will be added after the first runs, and [three known problems](docs/v2.0.md#9-problems-to-fix-before-the-first-full-run) must be fixed before then. The results below come from v1.4 and v1.6. To run an attack today, use tag `v1.4.0`.
 
 ![Detector readings during the step_a4 attack](media/v1.4/v1.4_attack_step_a4.png)
 
@@ -72,10 +72,11 @@ docker compose run --rm keystore
 docker compose up -d
 ```
 
-Then [build the workspace](docs/README_REFINED.md#13-installation--setup) inside the `robot` and `ids` containers, and [calibrate and run an attack](docs/README_REFINED.md#14-running-experiments).
+Then follow the [test plan](docs/USER_TEST_PLAN.md) from test 3. Full runs need the fixes named in the note above. To run v1.4 instead, use `git checkout v1.4.0` and follow the [v1.4 steps](docs/README_REFINED.md#13-installation--setup).
 
 ## Limits
 
+- v2.0.0 has no measured results yet.
 - Everything runs in simulation. Nothing has been tested on a real robot.
 - The results cover one seed, one joint and one attack size, with one run each. That is too little data for a false alarm rate.
 - The detector trusts the PLC and the monitoring network, and it knows the robot's controller settings.
@@ -91,6 +92,7 @@ I will add more attack types and attack profiles, and run each one with seeds 1,
 | Document | What is in it |
 |---|---|
 | [docs/v2.0.md](docs/v2.0.md) | What v2.0.0 adds: the Modbus cell, OpenPLC, the 7 containers and the attacker proxy |
+| [docs/USER_TEST_PLAN.md](docs/USER_TEST_PLAN.md) | The first full runs of v2.0.0, step by step |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Nodes, topics, timing, containers and the life of a run |
 | [docs/README_REFINED.md](docs/README_REFINED.md) | The full v1.4 story: design, algorithms, results and the problems solved |
 | [docs/v1.4.md](docs/v1.4.md) | v1.4 release notes, results, baseline detectors and graphs |
