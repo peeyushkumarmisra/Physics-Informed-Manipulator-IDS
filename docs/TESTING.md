@@ -12,7 +12,7 @@ What is tested, how to run it, and how each claim of this release was verified. 
 
 ```bash
 # ids container: control law, IDS core, IDS node parameters
-cd /ws && colcon build --packages-up-to ids_ros
+cd /ws && colcon build --packages-ignore iiwa_sim --packages-up-to ids_ros
 colcon test --packages-select iiwa_control_law ids_core ids_ros
 colcon test-result --verbose
 

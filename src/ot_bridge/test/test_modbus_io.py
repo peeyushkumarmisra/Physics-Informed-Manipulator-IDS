@@ -6,6 +6,7 @@ Shell: pytest test functions, fixtures and fakes
 """
 
 import numpy as np
+import pytest
 
 from ot_bridge import modbus_io as mio
 from ot_bridge.modbus_map import CellCommand, COIL_IDS_ALARM, COIL_SAFE_STOP, KIND_MOVE
@@ -61,3 +62,16 @@ def test_context_store_matches_local_store():
     context.write_coil(COIL_SAFE_STOP, True)
     # NEGATIVE SPACE
     assert context.read_coil(COIL_SAFE_STOP)
+
+
+def test_tcp_store_reports_an_unreachable_plc_as_ioerror():
+    """Purpose: Checks a refused connection reaches the callers as the error they handle."""
+    store = mio.TcpStore("127.0.0.1", port=1, timeout=0.2)
+    store.connect()
+    # NEGATIVE SPACE
+    with pytest.raises(IOError):
+        store.read_holding(0, 1)
+    # NEGATIVE SPACE
+    with pytest.raises(IOError):
+        store.write_coil(COIL_IDS_ALARM, True)
+    store.close()

@@ -27,6 +27,8 @@ def test_shipped_routes_carry_measurements_out_and_alarms_back():
     )
     # NEGATIVE SPACE
     assert by_topic["/robot_description"].latched and by_topic["/robot_description"].depth == 1
+    # NEGATIVE SPACE: a latched subscription would never match Gazebo's volatile clock.
+    assert by_topic["/clock"].to == "monitor" and not by_topic["/clock"].latched
     for topic in ("/ids/alarm", "/ids_thesis/alarm"):
         # NEGATIVE SPACE
         assert by_topic[topic].to == "cell" and by_topic[topic].latched

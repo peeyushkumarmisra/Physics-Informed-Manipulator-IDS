@@ -68,6 +68,7 @@ class ReplicaCore:
         """
         command = read_command(store)
         if command.run == 0:
+            self._follower.end_run()
             return None
         safe_stop = store.read_coil(COIL_SAFE_STOP)
         return self._follower.update(command, safe_stop)
@@ -174,7 +175,8 @@ class IdsReplica(Node):
         self._warned.discard("modbus")
         if self._core.run != self._run:
             self._run = self._core.run
-            self.get_logger().info(f"following PLC run {self._run}")
+            if self._run is not None:
+                self.get_logger().info(f"following PLC run {self._run}")
         if sample is None:
             return
         msg = JointReference()

@@ -309,13 +309,13 @@ ot_bridge:
     hmi:
         tunable:  # safe to change
             period_s: 0.5
+        fixed:  # do not touch
+            listen_port: 8081
     ids_replica:
         tunable:  # safe to change
             # half the PLC scan, so every PLC scan is seen
             poll_period_s: 0.005
             clock_warning_s: 10.0
-        fixed:  # do not touch
-            listen_port: 8081
     modbus_attacks:
         tunable:  # safe to change
             block_period_s: 1.0

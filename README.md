@@ -19,7 +19,7 @@ The detector reads the PLC's commands over a separate, trusted network. It works
 v2.0.0 moves the cell to Modbus TCP, with an OpenPLC controller and 7 containers. [How it works](docs/ARCHITECTURE.md) and [the maths](docs/README_REFINED.md#10-algorithms--implementation-decisions) are in the docs.
 
 > [!NOTE]
-> The v2.0.0 cell is implemented, unit-tested, not run in simulation. Its results will be added after the first runs, and [three known problems](docs/v2.0.md#9-problems-to-fix-before-the-first-full-run) must be fixed before then. The results below come from v1.4 and v1.6. To run an attack today, use tag `v1.4.0`.
+> The v2.0.0 cell is implemented, unit-tested, not run in simulation. Its results will be added after the first runs, and [the attack runs cannot be scored yet](docs/v2.0.md#9-problems-found-before-the-first-full-run). The results below come from v1.4 and v1.6. To run an attack today, use tag `v1.4.0`.
 
 ![Detector readings during the step_a4 attack](media/v1.4/v1.4_attack_step_a4.png)
 
@@ -72,7 +72,7 @@ docker compose run --rm keystore
 docker compose up -d
 ```
 
-Then follow the [test plan](docs/USER_TEST_PLAN.md) from test 3. Full runs need the fixes named in the note above. To run v1.4 instead, use `git checkout v1.4.0` and follow the [v1.4 steps](docs/README_REFINED.md#13-installation--setup).
+Then follow the [test plan](docs/USER_TEST_PLAN.md) from test 3. The note above says what still has to be fixed before the attack runs count. To run v1.4 instead, use `git checkout v1.4.0` and follow the [v1.4 steps](docs/README_REFINED.md#13-installation--setup).
 
 ## Limits
 

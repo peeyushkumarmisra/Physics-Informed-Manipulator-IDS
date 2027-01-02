@@ -112,6 +112,37 @@ def test_gateway_reports_safe_stop_from_the_coil():
     assert np.allclose(out.sample.velocity, 0.0) and np.allclose(out.sample.acceleration, 0.0)
 
 
+def test_replica_restarts_when_the_next_run_reuses_the_id():
+    """Purpose: Checks a replica that outlives a run follows the next one from the start pose."""
+    truth, control = LocalStore(), LocalStore()
+    plc = PlcCore(START, _program(), passes=1)
+    replica = ReplicaCore(START)
+    runs = []
+    for _ in range(2):
+        gateway = GatewayCore(START)
+        runs.append(gateway.request_run(truth))
+        samples = 0
+        for _ in range(900):
+            plc.scan(truth)
+            _mirror(truth, control)
+            g, r = gateway.tick(control), replica.tick(truth)
+            if g is None or r is None:
+                continue
+            samples += 1
+            # NEGATIVE SPACE
+            assert g.sample.seq == r.seq
+            # NEGATIVE SPACE
+            assert np.array_equal(g.sample.position, r.position)
+        # NEGATIVE SPACE
+        assert samples > 800
+        gateway.stop_run(truth)
+        plc.scan(truth)
+        # NEGATIVE SPACE
+        assert replica.tick(truth) is None
+    # CONTRACT
+    assert runs == [1, 1]
+
+
 def test_gateway_requests_a_new_run_id_each_time():
     """Purpose: Checks the gateway asks for a run id the PLC has not just echoed."""
     store = LocalStore()

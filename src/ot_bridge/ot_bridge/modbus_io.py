@@ -274,15 +274,21 @@ def _call(method, *args, device_id, **kwargs):
     Input:      method callable; args; device_id int; kwargs.
     Output:     the method's result.
     Complexity: Up to three calls.
-    Hazards:    A TypeError from inside the method is mistaken for a keyword mismatch.
+    Hazards:    A TypeError from inside the method is mistaken for a keyword mismatch. IOError when
+                the server cannot be reached; pymodbus raises its own type, which is not one.
     """
+    from pymodbus.exceptions import ModbusException
+
     try:
-        return method(*args, device_id=device_id, **kwargs)
-    except TypeError:
         try:
-            return method(*args, slave=device_id, **kwargs)
+            return method(*args, device_id=device_id, **kwargs)
         except TypeError:
-            return method(*args, unit=device_id, **kwargs)
+            try:
+                return method(*args, slave=device_id, **kwargs)
+            except TypeError:
+                return method(*args, unit=device_id, **kwargs)
+    except ModbusException as error:
+        raise IOError(str(error)) from error
 
 
 class TcpStore(Store):

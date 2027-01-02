@@ -158,6 +158,17 @@ class CommandFollower:
         self._unwrapper = SeqUnwrapper()
         self._last_seq = None
 
+    def end_run(self):
+        """
+        Purpose:    Forgets the finished run, so the next one restarts at the start pose even when
+                    the PLC gives it the same id.
+        Input:      None.
+        Output:     None.
+        Complexity: O(1).
+        Hazards:    None.
+        """
+        self.run = None
+
     def update(self, command, safe_stop=False):
         """
         Purpose:    Gives the reference sample for a newly seen PLC scan.

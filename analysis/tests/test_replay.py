@@ -100,6 +100,17 @@ def test_failure_and_argument_errors(tmp_path, fake_binary, make_export):
         )
 
 
+def test_run_without_a_trusted_reference_is_refused(tmp_path, fake_binary, make_export):
+    """Purpose: Checks a run recorded without /plc/reference is not replayed on nothing."""
+    export = make_export(duration=1.0)
+    export["reference"] = export["reference"][:0]
+    # NEGATIVE SPACE
+    with pytest.raises(ValueError, match="/plc/reference"):
+        replay.run_replay(
+            export, "<robot/>", "p.yaml", calibrate=str(tmp_path / "c.yaml"), binary=fake_binary
+        )
+
+
 def test_workdir_is_kept_when_given(tmp_path, fake_binary, make_export):
     """Purpose: Checks workdir is kept when given."""
     work = tmp_path / "work"

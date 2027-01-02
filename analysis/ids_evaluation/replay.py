@@ -85,12 +85,15 @@ def run_replay(
                 binary str or None.
     Output:     (windows (n, REPLAY_COLUMNS) float, limit float, stderr str).
     Complexity: O(samples) plus the replay run.
-    Hazards:    ValueError unless exactly one of calibration and calibrate is given; RuntimeError
-                when ids_replay fails; a temporary workdir is always removed.
+    Hazards:    ValueError unless exactly one of calibration and calibrate is given, or when the
+                run has no trusted reference; RuntimeError when ids_replay fails; a temporary
+                workdir is always removed.
     """
     # CONTRACT
     if (calibration is None) == (calibrate is None):
         raise ValueError("give exactly one of calibration and calibrate")
+    if len(export["reference"]) == 0:
+        raise ValueError("the run has no /plc/reference, which a replay needs")
     binary = binary or find_replay_binary()
     own = workdir is None
     workdir = workdir or tempfile.mkdtemp(prefix="ids_replay_")
