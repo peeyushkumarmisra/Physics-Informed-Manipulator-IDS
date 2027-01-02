@@ -4,7 +4,7 @@
 <package format="3">
     <!-- Identity -->
     <name>iiwa_control_law</name>
-    <version>1.2.0</version>
+    <version>2.0.0</version>
     <description>Shared rigid-body model and joint control law for the KUKA iiwa, used by both the controller and the intrusion detection system.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
     <license>AGPL-3.0-only</license>

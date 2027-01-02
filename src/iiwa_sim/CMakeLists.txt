@@ -2,7 +2,7 @@
 
 # --- Project ---
 cmake_minimum_required(VERSION 3.16)
-project(iiwa_sim VERSION 1.2.0 LANGUAGES CXX)
+project(iiwa_sim VERSION 2.0.0 LANGUAGES CXX)
 
 # Numbers come from the repository's params.yaml through a generated header.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../testbed_params/cmake/testbed_params.cmake)

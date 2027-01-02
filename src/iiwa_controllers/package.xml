@@ -4,7 +4,7 @@
 <package format="3">
     <!-- Identity -->
     <name>iiwa_controllers</name>
-    <version>1.2.0</version>
+    <version>2.0.0</version>
     <description>ros2_control reference-tracking controller for the KUKA iiwa: shared control law, encoder model, deadline guard, IDS halt input and measurement stream.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
     <license>AGPL-3.0-only</license>
