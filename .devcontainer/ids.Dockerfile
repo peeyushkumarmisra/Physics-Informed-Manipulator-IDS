@@ -13,12 +13,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 # :SP: toolchain and the libraries the IDS links against: Pinocchio, yaml-cpp, gtest, Cyclone DDS and MCAP
 RUN apt-get update && apt-get install -y --no-install-recommends \
       sudo build-essential cmake git \
-      python3-colcon-common-extensions python3-rosdep \
+      python3-pip python3-colcon-common-extensions python3-rosdep \
       libyaml-cpp-dev libgtest-dev libeigen3-dev \
       ros-jazzy-rmw-cyclonedds-cpp \
       ros-jazzy-pinocchio \
       ros-jazzy-rosbag2-storage-mcap \
     && rm -rf /var/lib/apt/lists/*
+
+# :SP: the exact Python pins from requirements.txt; ids_replica reads the PLC with pymodbus
+COPY requirements.txt /tmp/requirements.txt
+RUN pip3 install --no-cache-dir --break-system-packages -r /tmp/requirements.txt
 
 # :SP: create the dev user with sudo, prepare /ws for the mounted workspace and source ROS in every shell
 RUN if id -u ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \

@@ -175,7 +175,7 @@ class RunMonitor:
         """
         out = []
         if not self.started:
-            out.append("no /plc/reference received: check the planner and the gripper start-up")
+            out.append("no /robot/reference received: check the PLC, the gateway and the gripper start-up")
         elif self.measurements == 0:
             out.append("no /robot/measurement received: is the tracking controller active?")
         elif self.torque_saturation > self.saturation_warning:

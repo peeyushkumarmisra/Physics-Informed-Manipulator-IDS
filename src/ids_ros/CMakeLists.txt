@@ -76,6 +76,11 @@ if(BUILD_TESTING)
         target_compile_definitions(${t} PRIVATE
             IDS_ROS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config")
     endforeach()
+    if(ament_cmake_FOUND)
+        # Checks what each run mode of the launch file starts.
+        find_package(ament_cmake_pytest REQUIRED)
+        ament_add_pytest_test(test_launch test/test_launch.py TIMEOUT 60)
+    endif()
 endif()
 
 # --- Export ---

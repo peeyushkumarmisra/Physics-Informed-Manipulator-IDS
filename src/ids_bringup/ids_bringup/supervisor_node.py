@@ -13,6 +13,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 import yaml
 
+from ids_bringup.cell import ROBOT_REFERENCE
 from ids_bringup.monitor import EFFORT_LIMITS, RunMonitor
 from ids_interfaces.msg import IdsStatus, JointMeasurement, JointReference
 from testbed_params import load
@@ -68,8 +69,9 @@ class RunSupervisor(Node):
         self._period = self.get_parameter("progress_period").value
         self._next_progress = self._period
         self._started = time.monotonic()
+        # The gateway's stream: the trusted /plc/reference stays on the monitor network.
         self.create_subscription(
-            JointReference, "/plc/reference", self._on_reference, ROS.stream_qos_depth
+            JointReference, ROBOT_REFERENCE, self._on_reference, ROS.stream_qos_depth
         )
         self.declare_parameter("measurement_topic", "/robot/measurement")
         self.create_subscription(

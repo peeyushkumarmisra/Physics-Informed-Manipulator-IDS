@@ -54,7 +54,7 @@ def test_warnings_point_at_the_missing_piece():
     m = RunMonitor(5.0)
     warnings = m.warnings()
     # NEGATIVE SPACE
-    assert any("/plc/reference" in w for w in warnings)
+    assert any("/robot/reference" in w for w in warnings)
     # NEGATIVE SPACE
     assert any("/ids/status" in w for w in warnings)
     # NEGATIVE SPACE
