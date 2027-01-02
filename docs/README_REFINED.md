@@ -1,4 +1,7 @@
-# Red-Teaming an Industrial Robot Testbed — v1.4 `v1.4-ids-attacks-eval`
+# Physics-Informed Manipulator IDS: v1.4 (tag `v1.4.0`)
+
+> [!NOTE]
+> This document describes v1.4. For v2.0, read [docs/v2.0.md](v2.0.md).
 
 ### Physics-informed intrusion detection for a KUKA LBR iiwa, rebuilt so its results can be trusted
 
@@ -41,7 +44,7 @@ This project is a **simulated industrial robot cell used as a red-team testbed**
 - it estimates, for every joint and every 10 ms, the extra torque that would explain what the encoders actually saw;
 - a dual-timescale statistic separates **slow wear** (learned as friction) from **fast attacks** (alarm), and names the attacked joint.
 
-This repository started as the code of an MSc dissertation (EMATM0055, tag `v1.0.0`). Release **v1.2.0** (branch `v1.2-ids-core-sim`) rebuilt that experiment from the ground up: correct maths, a deterministic simulation, wear that really reaches the joints, containers, tests and CI. Release **v1.4.0** (branch `v1.4-ids-attacks-eval`) adds the tools to attack and measure it properly: ten attack kinds, an attacker who also falsifies the robot's torque report, sweeps, an offline replay of recorded runs, an evaluation package and five baseline detectors. Later releases add SROS2 security (v1.6) and a full OT network with OpenPLC and Modbus (v1.8).
+This repository started as the code of an MSc dissertation (EMATM0055, tag `v1.0.0`). Release **v1.2.0** (tag `v1.2.0`) rebuilt that experiment from the ground up: correct maths, a deterministic simulation, wear that really reaches the joints, containers, tests and CI. Release **v1.4.0** (tag `v1.4.0`) adds the tools to attack and measure it properly: ten attack kinds, an attacker who also falsifies the robot's torque report, sweeps, an offline replay of recorded runs, an evaluation package and five baseline detectors. Later releases add SROS2 security (v1.6) and a full OT network with OpenPLC and Modbus (v1.8).
 
 | | |
 |---|---|
@@ -386,13 +389,14 @@ More graphs and the full discussion of the v1.2 results: [`docs/v1.2.md`](v1.2.m
 **You need:** Docker (Docker Desktop with WSL2 on Windows, or Docker Engine on Linux), Git, about 15 GB of disk and 8 GB of RAM for the containers. No GPU is needed; Gazebo runs headless. Optional: VS Code with the Dev Containers extension, and an X server on Windows for the Gazebo GUI.
 
 ```bash
-git clone https://github.com/peeyushkumarmisra/red-teaming-a-industrial-test-bed.git
-cd red-teaming-a-industrial-test-bed
-git checkout v1.4-ids-attacks-eval
+git clone https://github.com/peeyushkumarmisra/Physics-Informed-Manipulator-IDS.git
+cd Physics-Informed-Manipulator-IDS
 
 docker compose build robot ids     # builds the two images
 docker compose up -d robot ids     # start both containers
 ```
+
+These commands use `main`. For the exact v1.4 code, run `git checkout v1.4.0` and follow the `README_REFINED.md` in that tag.
 
 **Build the workspace inside each container:**
 
@@ -528,12 +532,12 @@ That is about 2 % of the 10 ms budget. The GPU is not used. Not re-measured in v
 
 ## 19. Future work
 
-| Release | Branch | Adds |
+| Release | Tag | Adds |
 |---|---|---|
-| ~~v1.4.0~~ | `v1.4-ids-attacks-eval` | **Done:** evaluation, ten attack kinds, sweeps, offline replay, baselines, falsified torque report |
-| **v1.6.0** | `mp-sros2` | SROS2 keystore and permissions; a rogue node without credentials is blocked; a stolen-credential MitM passes SROS2 and the IDS still catches it; IDS → robot halt chain |
-| **v1.8.0** | `mp-ot-network` | OpenPLC with a structured-text sequencer, Modbus gateway, engineering-workstation update attack, attacker proxy, web HMI, recording range |
-| **v2.0.0** | `mp-release` | Hardened CI, full documentation, merge into `main`, `legacy/v1` branch |
+| ~~v1.4.0~~ | `v1.4.0` | **Done:** evaluation, ten attack kinds, sweeps, offline replay, baselines, falsified torque report |
+| **v1.6.0** | `v1.6.0` | SROS2 keystore and permissions; a rogue node without credentials is blocked; a stolen-credential MitM passes SROS2 and the IDS still catches it; IDS → robot halt chain |
+| **v1.8.0** | none, part of `v2.0.0` | OpenPLC with a structured-text sequencer, Modbus gateway, engineering-workstation update attack, attacker proxy, web HMI, recording range |
+| **v2.0.0** | `v2.0.0` | Hardened CI, full documentation, merge into `main` |
 
 **Results backlog (after v2.0):** the 45-run campaign (seeds 1–3, all joints, step and ramp), every attack kind on every joint, the sweeps and the minimum-detectable-attack curves they feed (C25), baselines over all of it, the covered attack over seeds (B16), onset timing inside a window (B4), SROS2 overhead, Modbus attacks.
 

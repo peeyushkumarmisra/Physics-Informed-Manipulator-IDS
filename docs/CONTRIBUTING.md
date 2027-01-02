@@ -4,8 +4,10 @@ Thank you for helping. This project is a research testbed: a change is only usef
 
 ## Branches and releases
 
-- Each release lives on its own branch, started from the previous tag: `v1.2-ids-core-sim` (v1.2) → `v1.4-ids-attacks-eval` (v1.4) → `mp-sros2` (v1.6) → `mp-ot-network` (v1.8) → `mp-release` (v2.0, merged into `main`).
-- `v1.0.0` is the original dissertation code and is never changed.
+- `main` and `original_code` are the only permanent branches. `main` holds the current code. `original_code` holds the dissertation code as submitted and is never changed.
+- Each new attack gets a short branch from `main`, such as `attack/<name>`. When CI is green it is merged into `main` and deleted. It gets no new tag or version.
+- Releases are tags: `v1.0.0`, `v1.2.0`, `v1.4.0`, `v1.6.0` and `v2.0.0`. Tags are never moved. v1.8 has no tag of its own; its work is part of v2.0.0.
+- `v1.0.0` is the same commit as `original_code`.
 - Every release has a short spec, an implementation, a test phase in Gazebo (at least the regression set in `docs/TESTING.md`), and documentation. Record what changed in `CHANGELOG.md`.
 
 ## Environment
@@ -45,6 +47,13 @@ Install the commit hook once per clone (`pip install pre-commit==4.7.0 && pre-co
 ## Adding an experiment
 
 Add a scenario or a family to `src/ids_bringup/config/campaign.yaml` (format in `docs/CONFIGURATION.md` §6). `test_campaign.py` checks that every scenario is valid for the MitM.
+
+For a new attack:
+
+1. Add the attack, its tests and its scenario. Do not change the detector.
+2. Run it in simulation with seeds 1, 2 and 3, and score it with `ids_evaluation`.
+3. Add one row to the "Attack results" table in the README with the real result, even if the attack was missed.
+4. Add a line under `[Unreleased]` in the changelog.
 
 ## Reporting results
 

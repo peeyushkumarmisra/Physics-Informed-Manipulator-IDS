@@ -7,9 +7,9 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ---
 
-## [Unreleased] — v2.0 OT network · `v2.0`
+## [2.0.0] - not released yet
 
-**The cell goes Modbus.** The command path moves off DDS onto Modbus TCP: an OpenPLC soft-PLC steps the program and serves a Modbus map, the robot reads it over a control network the attacker can sit on, and the IDS keeps its trusted view on a separate monitor network. The IDS maths, EKF, calibration and `model.reference_latency` (10.5 ms) are unchanged. Every module is implemented and unit-tested (349 tests), the PLC program is verified against the real OpenPLC runtime, and the full 7-container Gazebo + Docker run is the combined user test pass. Details: [`docs/v2.0.md`](v2.0.md).
+**The cell goes Modbus.** The command path moves off DDS onto Modbus TCP: an OpenPLC soft-PLC steps the program and serves a Modbus map, the robot reads it over a control network the attacker can sit on, and the IDS keeps its trusted view on a separate monitor network. The IDS maths, EKF and `model.reference_latency` (0.0) are unchanged. Every module is implemented and unit-tested (349 tests), the PLC program is verified against the real OpenPLC runtime, and the full 7-container Gazebo + Docker run is the combined user test pass. Details: [`docs/v2.0.md`](v2.0.md).
 
 > **Not yet run in simulation.** Every cell-level result waits on `USER_TEST_PLAN.md`; until then it is labelled "implemented, unit-tested, not run in simulation".
 
@@ -26,6 +26,8 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 - **Bringup for the OT network:** the robot controller always follows the gateway's `/robot/reference`; the IDS always compares against the replica's `/plc/reference`; the monitor bridge relays `/clock` to the monitor domain; the `plc` cell-agent role runs nothing (OpenPLC is standalone); the attacker `mitm` role runs the Modbus proxy; only an on-path attacker needs a cell agent.
 - **SROS2 policy (C39):** dropped the PLC DDS enclave; the IDS enclave now publishes the trusted `/plc/reference`; the robot publishes `/clock` on the monitor domain; added `/cell/probe`. Cyclone 0.10.5 first-match rule ordering re-checked by the keystore tests.
 - **`params.yaml`:** new `ot_bridge` keys for the gateway, replica, proxy and trajectory generator, and new Modbus map / teach-point addresses.
+- **README and docs:** the README has one table of attack results with the seed, joint, code version and date of every run. It now includes the two scored v1.6 runs, one of which had 16 false alarms. Links use the new repository name, and old branch names are replaced by tags.
+- Every package is at version 2.0.0.
 - Decisions recorded in [`docs/decisions/`](decisions/): run handshake, PLC-time attack clock, SROS2 OT layout, and the CLI-output / toolchain carry-overs.
 
 ### Fixed
@@ -34,13 +36,11 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 - IDS replica scan-counter wrap (samples were dropped after ~655 s) via `SeqUnwrapper`; the gateway/replica no longer use wall time.
 - Stale keystore test: the `/cell/robot` deny list no longer includes `rt/robot/reference` (removed by B5).
 
----
-
-## [Unreleased] — v2.0 refactor · `refactor/coding-preferences`
+### Refactor
 
 **Same testbed, new house style.** The code is restyled to the project's coding preferences and the repository layout is simpler. Logic, IDS maths, container and image names are unchanged; every number moved into `params.yaml`, so the full Gazebo test pass is needed before release.
 
-### Changed
+#### Changed
 
 - Layout: `src/` holds only the ROS 2 and Gazebo packages. `ids_evaluation` moved to `analysis/` (run `python3 -m ids_evaluation <command>`); Dockerfiles, entrypoints and `compose.yaml` moved to `.devcontainer/` (`.env` keeps `docker compose` working from the root); docs to `docs/`, result graphs to `media/`.
 - Every number in the Python and C++ code moved into `params.yaml` (`tunable` and `fixed` sections), read through the new `testbed_params` package.
@@ -51,7 +51,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ---
 
-## [1.4.0] — 2026-11-21 · `v1.4-ids-attacks-eval`
+## [1.4.0] - 2026-11-21
 
 **Harder attacks, and a proper way to score them.** Ten attack kinds, an attacker who also falsifies the robot's torque report, sweeps, an offline replay of recorded runs, an evaluation package and five baseline detectors. The IDS maths is unchanged, so v1.2 calibrations stay valid. Release notes, results and graphs: [`docs/v1.4.md`](v1.4.md).
 
@@ -91,7 +91,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ---
 
-## [1.2.0] — 2026-11-20 · `v1.2-ids-core-sim`
+## [1.2.0] - 2026-11-20
 
 **The dissertation experiment, rebuilt so its results can be trusted.** The IDS now predicts the arm's motion from the trusted PLC reference, watches all seven joints, learns friction wear, and is calibrated once. The dissertation's design runs alongside it on the same data. Release notes, results and graphs: [`docs/v1.2.md`](v1.2.md).
 
@@ -163,5 +163,5 @@ Twenty-one problems (B1–B23, with B13 diagnosed and fixed as B14) were found a
 
 The original MSc dissertation code (EMATM0055), as submitted. Tag `v1.0.0`, commit `b560e49`.
 
-[1.2.0]: https://github.com/peeyushkumarmisra/red-teaming-a-industrial-test-bed/compare/v1.0.0...v1.2.0
-[1.0.0]: https://github.com/peeyushkumarmisra/red-teaming-a-industrial-test-bed/releases/tag/v1.0.0
+[1.2.0]: https://github.com/peeyushkumarmisra/Physics-Informed-Manipulator-IDS/compare/v1.0.0...v1.2.0
+[1.0.0]: https://github.com/peeyushkumarmisra/Physics-Informed-Manipulator-IDS/releases/tag/v1.0.0
