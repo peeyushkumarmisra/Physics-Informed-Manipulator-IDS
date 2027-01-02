@@ -42,7 +42,13 @@ def actions(module, **arguments):
     """Purpose: Returns the actions for one set of launch arguments, split by kind."""
     context = LaunchContext()
     context.launch_configurations.update(
-        {"run_mode": "armed", "thesis": "true", "replica": "true", "plc_host": "10.203.20.20"}
+        {
+            "run_mode": "armed",
+            "thesis": "true",
+            "replica": "true",
+            "pause_plc": "false",
+            "plc_host": "10.203.20.20",
+        }
     )
     context.launch_configurations.update(arguments)
     out = module._nodes(context)
@@ -58,20 +64,27 @@ def replica_of(nodes):
     return found[0]["parameters"][0]
 
 
-def test_armed_ids_gets_the_reference_and_may_write_the_alarm_coil(launch_file):
-    """Purpose: Checks armed mode starts both instances and a replica that writes the coil."""
+def test_armed_ids_gets_the_reference_and_leaves_the_plc_running(launch_file):
+    """Purpose: Checks armed mode starts both instances and a replica that never pauses the PLC."""
     nodes, handlers = actions(launch_file)
     # NEGATIVE SPACE
     assert [n.kwargs["executable"] for n in nodes] == ["ids_node", "ids_node", "ids_replica"]
     # NEGATIVE SPACE
-    assert replica_of(nodes)["write_alarm_coil"] is True
+    assert replica_of(nodes)["write_alarm_coil"] is False
     # NEGATIVE SPACE
     assert handlers == []
 
 
+def test_halt_test_lets_the_alarm_pause_the_plc(launch_file):
+    """Purpose: Checks pause_plc:=true makes the armed replica write the alarm coil."""
+    nodes, _ = actions(launch_file, pause_plc="true")
+    # NEGATIVE SPACE
+    assert replica_of(nodes)["write_alarm_coil"] is True
+
+
 def test_calibration_gets_the_reference_but_never_writes_the_alarm_coil(launch_file):
     """Purpose: Checks calibrate mode also starts the replica, without the alarm coil."""
-    nodes, handlers = actions(launch_file, run_mode="calibrate")
+    nodes, handlers = actions(launch_file, run_mode="calibrate", pause_plc="true")
     # NEGATIVE SPACE
     assert replica_of(nodes)["write_alarm_coil"] is False
     # NEGATIVE SPACE

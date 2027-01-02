@@ -99,7 +99,9 @@ def _nodes(context):
             )
         )
     # The trajectory-generator replica rebuilds the trusted reference from the PLC monitor mirror.
-    # Calibration needs that reference too. Only an armed IDS may write the alarm coil.
+    # Calibration needs that reference too. The alarm coil pauses the PLC program, so the replica
+    # only writes it when asked to (pause_plc:=true, the halt test) and never while calibrating.
+    pause_plc = _truthy(LaunchConfiguration("pause_plc").perform(context))
     if _truthy(LaunchConfiguration("replica").perform(context)):
         if mode == "calibrate":
             handlers = _stop_after(list(nodes))
@@ -112,7 +114,7 @@ def _nodes(context):
                     {
                         "use_sim_time": True,
                         "plc_host": LaunchConfiguration("plc_host").perform(context),
-                        "write_alarm_coil": mode != "calibrate",
+                        "write_alarm_coil": pause_plc and mode != "calibrate",
                     }
                 ],
                 output="screen",
@@ -137,6 +139,7 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument("thesis", default_value="true"),
             DeclareLaunchArgument("replica", default_value="true"),
+            DeclareLaunchArgument("pause_plc", default_value="false"),
             DeclareLaunchArgument("plc_host", default_value="10.203.20.20"),
             OpaqueFunction(function=_nodes),
         ]

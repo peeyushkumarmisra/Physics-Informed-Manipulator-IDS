@@ -149,7 +149,7 @@ run if the PLC does not acknowledge). ROS params: `plc_host` (the PLC directly, 
 on-path MitM), `payload_mass`, `seat_parts`.
 
 **IDS replica** (`ids_replica`): `poll_period` `0.005` s; `clock_warning` `10.0` s (warn if the sim
-clock has not reached the monitor domain). ROS param `write_alarm_coil` (default true).
+clock has not reached the monitor domain). ROS param `write_alarm_coil` (default true; `ids.launch.py` sets it from `pause_plc`).
 
 **Attacker proxy** (`attacker_proxy`): `cycle_period_s` `0.002` (forwarding faster than the scan);
 `report_period_s` `1.0`; `arp_period_s` `2.0`. ROS params: `plc_host` (the real PLC), `mode`
@@ -220,7 +220,7 @@ attacks:
 |---|---|
 | `ros2 launch ids_bringup experiment.launch.py` | `scenario` (`smoke`), `seed` (`1`), `campaign` (installed file), `output_dir` (`/ws/data/runs`), `gui` (`false`), `halt_on_alarm` (`false`) |
 | `ros2 launch ids_bringup sim.launch.py` | `friction_profile` (`wear`), `controllers_file`, `payload_mass` (`5.0`), `gui` (`false`) |
-| `ros2 launch ids_ros ids.launch.py` | `run_mode` (`armed` \| `calibrate`), `thesis` (`true`) |
+| `ros2 launch ids_ros ids.launch.py` | `run_mode` (`armed` \| `calibrate`), `thesis` (`true`), `replica` (`true`), `pause_plc` (`false`; `true` lets an alarm pause the PLC) |
 | `ros2 run ids_bringup run_campaign` | `--only NAME/PATTERN …`, `--seeds N …`, `--dry-run`, `--rerun`, `--gui`, `--halt-on-alarm`, `--output-dir`, `--campaign`, `--pause` (5 s) |
 
 | `python3 -m ids_evaluation evaluate` | `RUN… --out DIR`, `--legacy FILE`, `--campaign`, `--calibration-dir` (`/ws/data/calibration`), `--limits V2 V2_SLOW THESIS THESIS_SLOW`, `--include-saturated`, `--grace` (1 s), `--tail` (30 s), `--no-plots` |

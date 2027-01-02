@@ -11,7 +11,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 **The cell goes Modbus.** The command path moves off DDS onto Modbus TCP: an OpenPLC soft-PLC steps the program and serves a Modbus map, the robot reads it over a control network the attacker can sit on, and the IDS keeps its trusted view on a separate monitor network. The IDS maths, EKF and `model.reference_latency` (0.0) are unchanged. Every module is implemented and unit-tested, the PLC program is verified against the real OpenPLC runtime, and the full 7-container Gazebo + Docker run is the combined user test pass. Details: [`docs/v2.0.md`](v2.0.md).
 
-> **Not yet run in simulation.** Every cell-level result waits on [`USER_TEST_PLAN.md`](USER_TEST_PLAN.md); until then it is labelled "implemented, unit-tested, not run in simulation". The attack runs cannot be scored yet: [`docs/v2.0.md`, section 9](v2.0.md#9-problems-found-before-the-first-full-run).
+> **Not yet run in simulation.** Every cell-level result waits on [`USER_TEST_PLAN.md`](USER_TEST_PLAN.md); until then it is labelled "implemented, unit-tested, not run in simulation".
 
 ### Added
 
@@ -32,7 +32,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 
 ### Fixed
 
-- Seven problems that would have stopped or spoiled the first full run, found by reading the code: the Modbus library in the IDS image, the reference during calibration, the run supervisor's topic, the simulation clock on the monitor network, the second run in a row, a lost PLC connection and the HMI start. Details and open problems: [`docs/v2.0.md`, section 9](v2.0.md#9-problems-found-before-the-first-full-run).
+- Nine problems that would have stopped or spoiled the first full run, found by reading the code: the Modbus library in the IDS image, the reference during calibration, the run supervisor's topic, the simulation clock on the monitor network, the second run in a row, a lost PLC connection, the HMI start, the attack times used for scoring and the PLC pause after any alarm. Details and open problems: [`docs/v2.0.md`, section 9](v2.0.md#9-problems-found-before-the-first-full-run).
 - The regenerated teach points: the committed `cell.st` had stale teach points that aimed the arm at the wrong stations; `plc/teach_point.py` now expands the iiwa xacro and solves them from the current model.
 - IDS replica scan-counter wrap (samples were dropped after ~655 s) via `SeqUnwrapper`; the gateway/replica no longer use wall time.
 - Stale keystore test: the `/cell/robot` deny list no longer includes `rt/robot/reference` (removed by B5).

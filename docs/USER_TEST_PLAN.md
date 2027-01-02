@@ -2,9 +2,6 @@
 
 These are the first full runs of the v2.0 cell. None of them has been done yet. "Expect" lines say what should happen. They are not results.
 
-> [!IMPORTANT]
-> Tests 8 and 9 can run, but their detection times and false alarms cannot be scored yet. The reason is in [v2.0.md, section 9](v2.0.md#9-problems-found-before-the-first-full-run).
-
 Run the tests in order and stop at the first one that fails. Commands marked **PC** run in the repository root. Commands marked **robot**, **ids** or **attacker** run inside that container, for example after `docker compose exec robot bash`. In each container, run `source /ws/install/setup.bash` first once test 3 is done.
 
 ## 1. Build the images
@@ -67,7 +64,7 @@ Expect: `data/calibration/ids_v2.yaml` and `ids_thesis.yaml` are written.
 1. **ids:** `ros2 launch ids_ros ids.launch.py`
 2. **robot:** `ros2 launch ids_bringup experiment.launch.py scenario:=nominal seed:=1 require_agents:=false`
 
-Leave the detector running for tests 8 and 9.
+Leave the detector running for test 8.
 
 Expect: `summary.yaml` has `status: complete`, no warnings and no alarms. Watch joint a6: a v1.6 run had false alarms there.
 
@@ -78,11 +75,12 @@ Expect: `summary.yaml` has `status: complete`, no warnings and no alarms. Watch 
 
 Leave the attacker agent running for test 9.
 
-Expect: `status: complete`, and the first alarm comes after the attack starts at 120 s. The alarm also pauses the PLC program until the end of the run.
+Expect: `status: complete`, and the first alarm comes after the attack starts at 120 s.
 
 ## 9. Halt through the PLC alarm (180 s, seed 1)
 
-1. **robot:** `ros2 launch ids_bringup experiment.launch.py scenario:=halt_step_a4 seed:=1`
+1. **ids:** stop the detector with Ctrl+C, then run `ros2 launch ids_ros ids.launch.py pause_plc:=true`
+2. **robot:** `ros2 launch ids_bringup experiment.launch.py scenario:=halt_step_a4 seed:=1`
 
 Expect: after the alarm the PLC program pauses, the HMI shows the alarm, and the arm holds still to the end.
 
@@ -91,7 +89,7 @@ Expect: after the alarm the PLC program pauses, the HMI shows the alarm, and the
 1. **robot:** `cat /ws/data/runs/RUN_FOLDER/summary.yaml`
 2. **robot:** `python3 -m ids_evaluation evaluate RUN_FOLDERS --out /ws/data/eval_v20`
 
-Replace `RUN_FOLDER` and `RUN_FOLDERS` with the folders from tests 7 to 9.
+Replace `RUN_FOLDER` and `RUN_FOLDERS` with the folders from tests 7 to 9. Use the attack times in `events.csv`, not the ones in `/attack/truth`.
 
 Expect: `report.md`, `events.csv` and `runs.csv` in `data/eval_v20/`, and `halt.csv` for test 9.
 
