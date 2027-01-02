@@ -108,3 +108,52 @@ def test_export_run_needs_summary(tmp_path):
     os.makedirs(tmp_path / "bag")
     with pytest.raises(ValueError):
         bag.export_run(str(tmp_path))
+
+
+SCENARIO = {
+    "attacks": [{"id": 1, "kind": "step", "joint": 4, "start": 120.0, "duration": 10.0}],
+    "modbus_attacks": [{"kind": "payload_poison", "start": 1.1, "duration": 5.0}],
+}
+REPORTED = {(1, "step"): (8, 0.02), (1, "payload_poison"): (0, 0.0)}
+
+
+def _plc_run(seconds, offset=40.0):
+    """Purpose: Builds the stamps and scan numbers of a PLC run that starts at a given time."""
+    scans = np.arange(1, int(seconds * 100) + 1)
+    return offset + (scans - 1) * 0.01, scans
+
+
+def test_attack_times_come_from_the_plc_scans_on_simulation_time():
+    """Purpose: Checks each attack starts and ends at the stamp of its first and last scan."""
+    rows, missing = bag.scheduled_attacks(SCENARIO, REPORTED, *_plc_run(180.0))
+    # NEGATIVE SPACE
+    assert missing == []
+    # NEGATIVE SPACE
+    assert np.allclose([r[0] for r in rows], [41.1, 46.1, 160.0, 170.0], atol=1e-6)
+    # NEGATIVE SPACE
+    assert rows[2][1:] == [1.0, 1, 8, 0.02, layout.kind_index("step")]
+    # NEGATIVE SPACE
+    assert [r[1] for r in rows] == [1.0, 0.0, 1.0, 0.0]
+
+
+def test_attack_times_follow_a_simulation_slower_than_the_plc():
+    """Purpose: Checks the time is the stamp of the scan, not the scenario time plus the start."""
+    stamps, scans = _plc_run(180.0)
+    rows, _ = bag.scheduled_attacks(SCENARIO, REPORTED, 40.0 + (stamps - 40.0) * 0.8, scans)
+    # NEGATIVE SPACE
+    assert np.allclose([r[0] for r in rows[2:]], [136.0, 144.0], atol=1e-6)
+
+
+def test_attack_outside_or_missing_from_the_recording():
+    """Purpose: Checks a cut run, an open attack and an attack that was never reported."""
+    rows, missing = bag.scheduled_attacks(SCENARIO, REPORTED, *_plc_run(125.0))
+    # NEGATIVE SPACE: the recording ends during the step, so it stays open.
+    assert [r[1] for r in rows] == [1.0, 0.0, 1.0] and missing == []
+    rows, missing = bag.scheduled_attacks(SCENARIO, REPORTED, *_plc_run(180.0), end=100.0)
+    # NEGATIVE SPACE
+    assert len(rows) == 2 and missing == []
+    rows, missing = bag.scheduled_attacks(
+        SCENARIO, {(1, "payload_poison"): (0, 0.0)}, *_plc_run(180.0)
+    )
+    # NEGATIVE SPACE
+    assert len(rows) == 2 and missing == [(1, "step")]

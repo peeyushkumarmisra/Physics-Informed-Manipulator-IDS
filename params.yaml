@@ -390,6 +390,8 @@ ids_evaluation:
             alarm_topic_columns: 2
             limit_count: 4
             friction_truth_values: 14
+            # the PLC numbers the scans of each run from 1
+            first_scan: 1
     baselines:
         tunable:  # safe to change
             debounce_windows: 5

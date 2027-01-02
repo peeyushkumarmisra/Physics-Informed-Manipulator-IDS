@@ -3,13 +3,14 @@ bag.py
 What:  Turns a recorded run (rosbag2 in MCAP, summary.yaml, scenario.yaml, calibration files and
        node reports) into one export dict of numpy arrays saved as export.npz, and reads exports
        back, including v1.2 multi-run exports.
-Core:  _stamp, _legacy_attack, normalise
+Core:  _stamp, scheduled_attacks, _legacy_attack, normalise
 Shell: _yaml, read_limits, read_bag, export_run, save_export, load_export, split_legacy_export
 """
 
 import json
 import math
 import os
+import sys
 
 import numpy as np
 import yaml
@@ -18,6 +19,9 @@ from ids_evaluation import layout, security
 from testbed_params import load
 
 PARAMS = load("ids_evaluation", "bag")
+CELL = load("common", "cell")
+NUMERICS = load("common", "numerics")
+TRAJECTORY = load("ot_bridge", "trajectory_generator")
 UNITS = load("common", "units")
 
 TOPICS = (
@@ -82,12 +86,59 @@ def read_limits(calibration_dir):
     return limits
 
 
-def read_bag(bag_dir, end=math.inf):
+def scheduled_attacks(scenario, reported, stamps, scans, end=math.inf):
+    """
+    Purpose:    Builds the attack rows of a Modbus run on simulation time. The attacks follow the
+                PLC's scan counter, and every recorded control-path reference carries that counter
+                and a simulation stamp, so the reference of the first attacked scan gives the
+                exact time.
+    Input:      scenario dict; reported dict (event id, kind) -> (joint bits, magnitude), the
+                attacks the recording reports as active; stamps (n,) float s; scans (n,) int,
+                rising, 1 at the start of the PLC run; end float s, later rows are dropped.
+    Output:     (rows list in the ATTACK_COLUMNS layout, missing list of (event id, kind) that the
+                scenario has and the recording never reports).
+    Complexity: O(attacks * log n).
+    Hazards:    An attack shorter than the report period can go unreported and is then missing.
+    """
+    stamps, scans = np.asarray(stamps, dtype=float), np.asarray(scans, dtype=np.int64)
+
+    def time_of(run_time):
+        """
+        Purpose:    Gives the simulation time of the first scan at or after a PLC run time.
+        Input:      run_time float s.
+        Output:     float s, inf when the recording ends before it.
+        Complexity: O(log n).
+        Hazards:    None.
+        """
+        scan = PARAMS.first_scan + math.ceil(run_time / CELL.scan_period_s - NUMERICS.eps)
+        i = int(np.searchsorted(scans, scan))
+        return float(stamps[i]) if i < len(stamps) else math.inf
+
+    rows, missing = [], []
+    for group in ("attacks", "modbus_attacks"):
+        for i, attack in enumerate(scenario.get(group) or []):
+            key = (int(attack.get("id", i + 1)), attack["kind"])
+            start = float(attack["start"])
+            on, off = time_of(start), time_of(start + float(attack["duration"]))
+            if on > end or math.isinf(on):
+                continue
+            if key not in reported:
+                missing.append(key)
+                continue
+            bits, magnitude = reported[key]
+            rows.append([on, 1.0, key[0], bits, magnitude, layout.kind_index(key[1])])
+            if off <= end and not math.isinf(off):
+                rows.append([off, 0.0, 0, 0, 0.0, -1.0])
+    return sorted(rows, key=lambda row: (row[0], row[1])), missing
+
+
+def read_bag(bag_dir, end=math.inf, scenario=None):
     """
     Purpose:    Reads the recorded topics of a bag into arrays: measurements, references, gripper
                 events, attack truth, friction truth, both IDS status streams, the alarm topic and
                 a count of rogue samples on the cell topics.
-    Input:      bag_dir str; end float s, messages later than it are dropped.
+    Input:      bag_dir str; end float s, messages later than it are dropped; scenario dict or
+                None, which gives the attack times of a run on the Modbus link.
     Output:     dict of numpy arrays in the layout widths.
     Complexity: O(messages).
     Hazards:    Needs rosbag2_py and rclpy; only the attack truth changes are kept, not every
@@ -121,6 +172,8 @@ def read_bag(bag_dir, end=math.inf):
     status = {name: ([], []) for name in layout.INSTANCES}
     instance_of = {topic: name for name, topic in layout.INSTANCES.items()}
     last_truth = None
+    reported = {}
+    stamps, scans = [], []
     while reader.has_next():
         topic, data, received = reader.read_next()
         rt = received * UNITS.ns_to_s
@@ -137,8 +190,19 @@ def read_bag(bag_dir, end=math.inf):
         if topic in foreign and msg.header.frame_id == ROGUE_MARK:
             foreign[topic] += 1
             continue
-        if topic in ("/robot/reference", "/joint_states"):
+        if topic == "/robot/reference":
+            run, scan = divmod(int(msg.seq), 1 << TRAJECTORY.run_seq_bits)
+            if run:
+                stamps.append(_stamp(msg))
+                scans.append(scan)
             continue
+        if topic == "/joint_states":
+            continue
+        if topic == "/attack/truth" and msg.attack_active:
+            reported[(int(msg.event_id), msg.kind)] = (
+                layout.mask_bits(msg.joint_mask),
+                msg.magnitude,
+            )
         if topic == "/sim/friction_truth":
             values = list(msg.data)
             ft = _stamp(msg) if hasattr(msg, "header") and msg.header.stamp.sec else rt
@@ -204,6 +268,12 @@ def read_bag(bag_dir, end=math.inf):
                     msg.limit,
                 ]
             )
+    # Only a PLC run numbers its references, and only the proxy times its attacks by the PLC.
+    role = ((scenario or {}).get("attacker") or {}).get("role", "mitm")
+    if scans and scenario and role == "mitm":
+        rows["attack"], missing = scheduled_attacks(scenario, reported, stamps, scans, end)
+        for event_id, kind in missing:
+            print(f"{bag_dir}: attack {event_id} ({kind}) was never reported", file=sys.stderr)
     widths = {
         "measurement": layout.MEASUREMENT_COLUMNS,
         "measurement_raw": layout.MEASUREMENT_COLUMNS,
@@ -237,12 +307,13 @@ def export_run(run_dir, limit=None, calibration_dir=None):
         raise ValueError(f"{run_dir}: no summary.yaml with a first reference")
     start = float(summary["first_reference"])
     end = start + float(limit) if limit else math.inf
-    out = read_bag(os.path.join(run_dir, "bag"), end)
+    scenario = _yaml(os.path.join(run_dir, "scenario.yaml")) or {}
+    out = read_bag(os.path.join(run_dir, "bag"), end, scenario)
     out["start"] = np.array(start)
     limits = read_limits(calibration_dir)
     out["limits"] = np.array([*limits["v2"], *limits["thesis"]])
     out["summary"] = np.array(json.dumps(summary, default=str))
-    out["scenario"] = np.array(json.dumps(_yaml(os.path.join(run_dir, "scenario.yaml")) or {}))
+    out["scenario"] = np.array(json.dumps(scenario))
     out["run"] = np.array(os.path.basename(os.path.normpath(run_dir)))
     out["security"] = np.array(json.dumps(security.read_reports(run_dir), default=str))
     return out
