@@ -1,0 +1,16 @@
+Physics-Informed Manipulator IDS
+Copyright (C) 2026 Piyush Mishra
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3 only, as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+The full licence text is in LICENSE next to this file.
+
+Third-party files: the iiwa meshes and the kinematic and inertial parameters in
+src/iiwa_sim stay under the Apache License, Version 2.0. See
+src/iiwa_sim/NOTICE and src/iiwa_sim/LICENSE.Apache-2.0.

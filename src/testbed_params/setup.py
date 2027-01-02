@@ -22,6 +22,6 @@ setup(
     maintainer="Piyush Mishra",
     maintainer_email="im.pkm29@gmail.com",
     description="Loads the repository's params.yaml for Python and C++ packages.",
-    license="MIT",
+    license="AGPL-3.0-only",
     tests_require=["pytest"],
 )

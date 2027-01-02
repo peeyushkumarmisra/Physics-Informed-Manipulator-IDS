@@ -7,7 +7,7 @@
     <version>1.2.0</version>
     <description>Gazebo Harmonic simulation of the KUKA iiwa cell: launch-time xacro description, ros2_control block, FrictionDrift wear plugin with ground truth, world and controller configuration.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-    <license>MIT</license>
+    <license>AGPL-3.0-only</license>
     <!-- the vendored iiwa meshes and xacro parameters stay Apache-2.0, see NOTICE -->
     <license file="LICENSE.Apache-2.0">Apache-2.0</license>
 

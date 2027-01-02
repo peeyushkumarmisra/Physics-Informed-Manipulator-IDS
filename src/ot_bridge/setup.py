@@ -25,7 +25,7 @@ setup(
     maintainer="Piyush Mishra",
     maintainer_email="im.pkm29@gmail.com",
     description="OT network bridge for the physics-informed manipulator IDS.",
-    license="Apache-2.0",
+    license="AGPL-3.0-only",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [

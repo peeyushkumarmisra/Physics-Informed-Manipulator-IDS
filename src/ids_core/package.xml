@@ -7,7 +7,7 @@
     <version>1.4.0</version>
     <description>ROS-independent core of the physics-informed intrusion detection system: closed-loop EKF, Dual-EWMA detector and calibration.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-    <license>MIT</license>
+    <license>AGPL-3.0-only</license>
 
     <!-- Build -->
     <buildtool_depend>ament_cmake</buildtool_depend>

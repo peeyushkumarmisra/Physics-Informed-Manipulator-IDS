@@ -7,7 +7,7 @@
     <version>2.0.0</version>
     <description>OT network bridge: Modbus map, robot Modbus gateway and trajectory generator, IDS trajectory-generator replica, attacker Modbus proxy and attacks, HMI and range glue.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-    <license>MIT</license>
+    <license>AGPL-3.0-only</license>
 
     <!-- Dependencies -->
     <exec_depend>testbed_params</exec_depend>

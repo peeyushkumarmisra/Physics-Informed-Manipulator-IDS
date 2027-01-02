@@ -7,7 +7,7 @@
     <version>1.6.0</version>
     <description>PLC-style planner with seeded IK and quintic 100 Hz streaming, dormant setpoint MitM implant (attack library, optional torque-report cover) with ground truth, and the scenario schema for the IDS experiments.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-    <license>MIT</license>
+    <license>AGPL-3.0-only</license>
 
     <!-- Dependencies -->
     <exec_depend>testbed_params</exec_depend>

@@ -4,7 +4,7 @@
 
 [![ROS 2](https://img.shields.io/badge/ROS%202-Jazzy-22314E)](https://docs.ros.org/en/jazzy/)
 [![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)](https://gazebosim.org/)
-[![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v1.4.0-success)](docs/CHANGELOG.md)
 
 An attacker on the network between a PLC and a robot can quietly change the robot's setpoints. This project builds that attack in a simulated cell and catches it from physics: the IDS taps the PLC's trusted reference, replays the robot's controller and dynamics, estimates the extra torque on each joint every 10 ms, and tells slow friction wear apart from an attack.
@@ -58,3 +58,11 @@ Then follow [§13–14 of the full README](docs/README_REFINED.md#13-installatio
 | [CONTRIBUTING.md](docs/CONTRIBUTING.md) | How to work on the project |
 
 The original dissertation code is preserved at tag [`v1.0.0`](https://github.com/peeyushkumarmisra/red-teaming-a-industrial-test-bed/tree/v1.0.0).
+
+## Licence and citation
+
+Copyright (C) 2026 Piyush Mishra
+
+From v2.0.0 this project is licensed under [AGPL-3.0-only](LICENSE). Versions v1.2 to v1.8 stay under Apache-2.0. The iiwa meshes and robot parameters are third-party files and stay under Apache-2.0 (see [src/iiwa_sim/NOTICE](src/iiwa_sim/NOTICE)).
+
+If you use this work, please cite it: [CITATION.cff](CITATION.cff) has the details. If you need other licence terms, please [contact me on LinkedIn](https://www.linkedin.com/in/pkm29).

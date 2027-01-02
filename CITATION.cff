@@ -1,0 +1,12 @@
+# CITATION.cff: how to cite this work; GitHub reads it for the "Cite this repository" button.
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: software
+title: "Physics-Informed Intrusion Detection System (IDS) for Industrial Manipulators using Adaptive Dynamic Thresholding"
+authors:
+    - family-names: "Mishra"
+      given-names: "Piyush"
+      alias: "Peeyush Kumar Misra"
+version: "2.0.0"
+license: AGPL-3.0-only
+repository-code: "https://github.com/peeyushkumarmisra/Physics-Informed-Manipulator-IDS"

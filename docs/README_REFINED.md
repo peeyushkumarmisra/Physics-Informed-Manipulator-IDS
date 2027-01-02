@@ -6,7 +6,7 @@
 [![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)](https://gazebosim.org/)
 [![C++](https://img.shields.io/badge/C%2B%2B-20-00599C)](#9-technologies-retained-introduced-and-replaced)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB)](#9-technologies-retained-introduced-and-replaced)
-[![License](https://img.shields.io/badge/License-MIT-blue)](../LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](../LICENSE)
 [![Release](https://img.shields.io/badge/release-v1.4.0-success)](CHANGELOG.md)
 
 > **In one sentence.** A model of the robot's physics watches all seven joints, compares how the arm actually moves with what the trusted PLC asked for, and raises an alarm when someone falsifies the setpoints on their way to the robot, while slow friction wear is learned instead of being mistaken for an attack.
@@ -629,7 +629,9 @@ These IDs are from the v1.4 iteration log, which numbers from B1 again.
 │   ├── ids_security/          SROS2 keystore, permissions, IDS-to-robot halt chain
 │   └── ot_bridge/             Modbus TCP bridge between the PLC and ROS 2
 ├── .env                       lets `docker compose` run from the repository root
-├── LICENSE                    MIT
+├── LICENSE                    AGPL-3.0-only
+├── NOTICE                     copyright and third-party parts
+├── CITATION.cff               how to cite this work
 ├── README.md
 ├── params.yaml                every number the code uses (tunable and fixed)
 ├── pyproject.toml             Black, Ruff and pytest settings
@@ -642,4 +644,4 @@ Every code file starts with a short What/Core/Shell header and every function ca
 
 ## Acknowledgements
 
-This project is MIT-licensed; see [`LICENSE`](../LICENSE). Robot meshes and kinematic and inertial parameters come from the `iiwa_description` package of ICube-Robotics/iiwa_ros2 and stay Apache-2.0; see `src/iiwa_sim/NOTICE`. The detection idea comes from the author's MSc Robotics dissertation, *Physics-Informed Intrusion Detection System (IDS) for Industrial Manipulators using Adaptive Dynamic Thresholding* (EMATM0055, University of Bristol and University of the West of England, 2026).
+From v2.0.0 this project is licensed under AGPL-3.0-only; see [`LICENSE`](../LICENSE). Versions v1.2 to v1.8 stay under Apache-2.0. Robot meshes and kinematic and inertial parameters come from the `iiwa_description` package of ICube-Robotics/iiwa_ros2 and stay Apache-2.0; see `src/iiwa_sim/NOTICE`. The detection idea comes from the author's MSc Robotics dissertation, *Physics-Informed Intrusion Detection System (IDS) for Industrial Manipulators using Adaptive Dynamic Thresholding* (EMATM0055, University of Bristol and University of the West of England, 2026).

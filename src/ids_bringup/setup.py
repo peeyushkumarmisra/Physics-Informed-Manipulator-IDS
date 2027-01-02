@@ -28,7 +28,7 @@ setup(
     maintainer_email="im.pkm29@gmail.com",
     description="Launch files, bridges, payload spawn, experiment runs, run supervision and "
     "the experiment campaign for the simulated iiwa cell.",
-    license="Apache-2.0",
+    license="AGPL-3.0-only",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [

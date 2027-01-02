@@ -23,7 +23,7 @@ setup(
     maintainer_email="im.pkm29@gmail.com",
     description="PLC-style planner, setpoint MitM implant and scenario schema for the IDS "
     "experiments.",
-    license="Apache-2.0",
+    license="AGPL-3.0-only",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [

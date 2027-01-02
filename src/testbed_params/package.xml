@@ -7,7 +7,7 @@
     <version>2.0.0</version>
     <description>Loads named blocks of numbers from the repository's params.yaml for Python modules, and generates the matching constexpr header for C++ packages.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-    <license>MIT</license>
+    <license>AGPL-3.0-only</license>
 
     <!-- Dependencies -->
     <exec_depend>python3-yaml</exec_depend>

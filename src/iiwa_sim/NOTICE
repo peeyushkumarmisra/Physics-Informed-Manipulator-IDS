@@ -10,5 +10,5 @@ are the v1.0.0 modifications. The macro was restructured, the link_7 collision
 geometry was removed, and the Gazebo and ros2_control blocks were rewritten.
 
 Those files stay under the Apache License, Version 2.0; a copy is in
-LICENSE.Apache-2.0 next to this file. The rest of the package is MIT
+LICENSE.Apache-2.0 next to this file. The rest of the package is AGPL-3.0-only
 (see LICENSE at the repository root).

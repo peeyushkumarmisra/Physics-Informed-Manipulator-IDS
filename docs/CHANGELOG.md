@@ -2,6 +2,7 @@
 
 All notable changes to this project are listed here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+Licence: v1.2 to v1.8 stay under Apache-2.0. v2.0.0 onwards is AGPL-3.0-only.
 Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's refinement plan and iteration log.
 
 ---
@@ -46,7 +47,7 @@ Change IDs (C01, C02, …) and problem IDs (B1, B2, …) refer to the project's 
 - Formatting: Black (99, compact) and Ruff replace flake8; clang-format uses 4-space indents; 4 spaces and LF in every file; `.pre-commit-config.yaml` runs all of it, also in CI.
 - Every code file has a What/Core/Shell header and every function a Purpose/Input/Output/Complexity/Hazards docstring or Doxygen block; config and setup files have one-line headers, section markers and `:ST:`/`:SP:` tags.
 - `requirements.txt` holds the Python pins (`ikpy`, `pymodbus`); the robot image and CI install from it. `.dockerignore` is an allowlist.
-- License: MIT (was Apache-2.0). The vendored iiwa meshes and xacro parameters stay Apache-2.0 (`src/iiwa_sim/NOTICE`).
+- Licence: AGPL-3.0-only (was Apache-2.0). The vendored iiwa meshes and xacro parameters stay Apache-2.0 (`src/iiwa_sim/NOTICE`).
 
 ---
 

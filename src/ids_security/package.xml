@@ -7,7 +7,7 @@
     <version>1.6.0</version>
     <description>SROS2 for the four-container cell: security policy, keystore generator and checker, and the latency probe that measures the SROS2 overhead.</description>
     <maintainer email="im.pkm29@gmail.com">Piyush Mishra</maintainer>
-    <license>MIT</license>
+    <license>AGPL-3.0-only</license>
 
     <!-- Dependencies -->
     <exec_depend>testbed_params</exec_depend>

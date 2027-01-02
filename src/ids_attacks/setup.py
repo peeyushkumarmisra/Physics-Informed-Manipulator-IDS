@@ -23,6 +23,6 @@ setup(
     maintainer="Piyush Mishra",
     maintainer_email="im.pkm29@gmail.com",
     description="Transport-agnostic attack library for the IDS experiments.",
-    license="Apache-2.0",
+    license="AGPL-3.0-only",
     tests_require=["pytest"],
 )
